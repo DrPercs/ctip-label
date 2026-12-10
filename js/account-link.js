@@ -26,7 +26,7 @@ async function loadCtipLinkStatus() {
     const codeArea = document.getElementById('ctip-link-code-area');
     if (!window.currentUser) {
         setAccountLinkMessage('Sign in to connect your existing Telegram CTIP account.');
-        if (button) button.disabled = true;
+        if (button) { button.hidden = false; button.disabled = true; }
         if (codeArea) codeArea.hidden = true;
         return;
     }
