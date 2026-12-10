@@ -24,10 +24,12 @@ async function accountLinkRequest(path, method = 'GET') {
 async function loadCtipLinkStatus() {
     const button = document.getElementById('ctip-link-generate');
     const codeArea = document.getElementById('ctip-link-code-area');
+    const profileArea = document.getElementById('ctip-link-profile');
     if (!window.currentUser) {
         setAccountLinkMessage('Sign in to connect your existing Telegram CTIP account.');
         if (button) { button.hidden = false; button.disabled = true; }
         if (codeArea) codeArea.hidden = true;
+        if (profileArea) profileArea.hidden = true;
         return;
     }
     if (button) button.disabled = true;
@@ -35,14 +37,26 @@ async function loadCtipLinkStatus() {
         const status = await accountLinkRequest('/link-status');
         if (status.linked) {
             setAccountLinkMessage('Connected to CTIP' + (status.ctip_id ? ' · ' + status.ctip_id : '') + '. Your existing accounts are linked.');
+            if (profileArea) {
+                const details = [
+                    status.ctip_name || 'CTIP Member',
+                    status.ctip_roles?.length ? status.ctip_roles.join(' · ') : '',
+                    status.member_number ? 'Member #' + status.member_number : '',
+                    status.ctip_bio || ''
+                ].filter(Boolean);
+                profileArea.textContent = details.join('\\n');
+                profileArea.hidden = false;
+            }
             if (button) button.hidden = true;
             if (codeArea) codeArea.hidden = true;
         } else {
             setAccountLinkMessage('Your Website account is not connected to Telegram yet. Generate a one-time code to link them.');
+            if (profileArea) profileArea.hidden = true;
             if (button) { button.hidden = false; button.disabled = false; }
         }
     } catch (error) {
         setAccountLinkMessage(error.message || 'Could not check the CTIP account connection.');
+        if (profileArea) profileArea.hidden = true;
         if (button) { button.hidden = false; button.disabled = false; }
     }
 }
