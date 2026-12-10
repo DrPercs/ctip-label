@@ -1,164 +1,85 @@
 if (!window.currentUserId) window.currentUserId = null;
 if (!window.userRole) window.userRole = 'guest';
-
 let currentRequestId = null;
-
-// 1. ЗАГРУЗКА ВСЕХ РЕФОВ
+function hasRole(role) {
+    const roles = Array.isArray(window.userRoles) ? window.userRoles : [window.userRole];
+    return roles.includes(role) || roles.includes('admin');
+}
 async function fetchRequests() {
     const container = document.getElementById('requests-container');
     if (!container) return;
-
-    const { data: requests, error } = await _supabase
-        .from('requests')
-        .select('*, profiles(username)')
-        .order('created_at', { ascending: false });
-
-    if (error) return console.error(error);
-
+    container.innerHTML = '<p class="empty-state">LOADING REQUESTS...</p>';
+    const { data: requests, error } = await _supabase.from('requests').select('*, profiles(username)').order('created_at', { ascending: false });
+    if (error) { console.error('Could not load requests:', error); container.innerHTML = '<p class="empty-state">Could not load requests.</p>'; return; }
+    if (!requests?.length) { container.innerHTML = '<p class="empty-state">ПОКА НЕТ АКТИВНЫХ РЕФОВ.</p>'; return; }
+    const esc = window.escapeHtml;
     container.innerHTML = requests.map(req => {
         const isMyRef = req.user_id === window.currentUserId;
-        const isAdmin = window.userRole === 'admin';
-        const isBeatmaker = window.userRole === 'beatmaker';
-        
-        // Логика кнопок:
-        // 1. "Слушать отклики" - видят админы и создатель рефа (Артист)
-        const showListenBtn = isAdmin || isMyRef;
-        
-        // 2. "Drop Beat" - видят админы и битмейкеры (но не на своих рефах, если админ сам создал)
-        const showDropBtn = (isAdmin || isBeatmaker) && !isMyRef;
-
-        return `
-            <div class="track-card" style="border-left: 3px solid var(--accent);">
-                <div style="display:flex; justify-content:space-between;">
-                    <small style="color:var(--accent)">REQ BY: ${req.profiles?.username || 'ANON'}</small>
-                    <small>${req.bpm || '?'} BPM | ${req.style || 'ANY'}</small>
-                </div>
-                <h3 style="margin:10px 0;">${req.title}</h3>
-                <p style="font-size:0.8rem; color:var(--gray);">${req.description || ''}</p>
-                
-                <div style="margin-top:15px; display:flex; gap:10px;">
-                    ${showListenBtn ? `<button class="btn btn-outline" style="font-size:0.6rem;" onclick="openRequestDetails('${req.id}')">СЛУШАТЬ ОТКЛИКИ</button>` : ''}
-                    ${showDropBtn ? `<button class="btn btn-fill" style="font-size:0.6rem;" onclick="prepareUpload('${req.id}')">DROP BEAT</button>` : ''}
-                </div>
-            </div>
-        `;
+        const showListenBtn = hasRole('admin') || isMyRef;
+        const showDropBtn = (hasRole('admin') || hasRole('beatmaker')) && !isMyRef;
+        return `<article class="track-card request-card"><div class="request-meta"><small>REQ BY: ${esc(req.profiles?.username || 'ANON')}</small><small>${esc(req.bpm || '?')} BPM | ${esc(req.style || 'ANY')}</small></div><h3>${esc(req.title || 'UNTITLED')}</h3><p>${esc(req.description || '')}</p><div class="track-actions">${showListenBtn ? `<button class="btn btn-outline" onclick="openRequestDetails('${esc(req.id)}')">СЛУШАТЬ ОТКЛИКИ</button>` : ''}${showDropBtn ? `<button class="btn btn-fill" onclick="prepareUpload('${esc(req.id)}')">DROP BEAT</button>` : ''}</div></article>`;
     }).join('');
 }
-
-// 2. СОЗДАНИЕ РЕФА
-
 async function createRequest() {
-    // Собираем данные из полей, которые у тебя в index.html
-    const title = document.getElementById('req-title').value;
-    const bpm = document.getElementById('req-bpm').value;
-    const style = document.getElementById('req-style').value;
-    const desc = document.getElementById('req-desc').value;
-
-    if (!title) return alert("Введите название рефа!");
-
+    const { data: { user } } = await _supabase.auth.getUser();
+    if (!user) return alert('Войди в аккаунт!');
+    if (!hasRole('artist')) return alert('Создавать рефы могут только артисты и администраторы.');
+    const title = document.getElementById('req-title')?.value?.trim();
+    const bpmValue = document.getElementById('req-bpm')?.value;
+    const style = document.getElementById('req-style')?.value?.trim();
+    const desc = document.getElementById('req-desc')?.value?.trim();
+    const bpm = bpmValue ? Number.parseInt(bpmValue, 10) : null;
+    if (!title) return alert('Введите название рефа!');
+    if (bpmValue && (!Number.isInteger(bpm) || bpm < 1 || bpm > 400)) return alert('Проверь BPM.');
     try {
-        const { error } = await _supabase.from('requests').insert([{
-            user_id: window.currentUserId, // Берем из глобальной переменной auth.js
-            title: title,
-            bpm: parseInt(bpm) || 0,
-            style: style,
-            description: desc
-        }]);
-
+        const { error } = await _supabase.from('requests').insert([{ user_id: user.id, title, bpm, style: style || null, description: desc || null }]);
         if (error) throw error;
-
-        alert("Реф успешно создан!");
-        
-        // Очищаем поля
-        document.getElementById('req-title').value = '';
-        document.getElementById('req-bpm').value = '';
-        document.getElementById('req-style').value = '';
-        document.getElementById('req-desc').value = '';
-
-        fetchRequests(); // Обновляем список
-    } catch (e) {
-        console.error(e);
-        alert("Ошибка: " + e.message);
-    }
+        ['req-title','req-bpm','req-style','req-desc'].forEach(id => { const field = document.getElementById(id); if (field) field.value = ''; });
+        alert('Реф успешно создан!'); await fetchRequests();
+    } catch (err) { console.error(err); alert('Ошибка: ' + err.message); }
 }
-
-// 3. ОТКРЫТИЕ ДЕТАЛЕЙ (Показать биты на конкретный реф)
 async function openRequestDetails(reqId) {
-    currentRequestId = reqId;
-    
-    // 1. Сначала переключаем страницу
-    showPage('request-detail'); 
-    
+    currentRequestId = reqId; showPage('request-detail');
     const container = document.getElementById('submissions-list');
-    if (!container) {
-        console.error("Ошибка: Не найден элемент submissions-list в HTML!");
-        return;
-    }
-    
+    if (!container) return;
     container.innerHTML = '<p>LOADING BEATS...</p>';
-
-    // 2. Тянем данные
-    const { data: subs, error } = await _supabase
-        .from('request_submissions')
-        .select('*, profiles(username)')
-        .eq('request_id', reqId);
-
-    if (error) {
-        container.innerHTML = '<p>Ошибка загрузки</p>';
-        return;
-    }
-
-    container.innerHTML = subs.map(sub => `
-        <div class="track-card">
-            <small>BEAT BY: ${sub.profiles?.username || 'ANON'}</small>
-            <audio src="${sub.track_url}" controls style="width:100%; filter:invert(1); margin-top:10px;"></audio>
-        </div>
-    `).join('') || '<p>Пока никто не откликнулся. Будь первым!</p>';
+    const { data: subs, error } = await _supabase.from('request_submissions').select('*, profiles(username)').eq('request_id', reqId);
+    if (error) { console.error(error); container.textContent = 'Не удалось загрузить отклики.'; return; }
+    const esc = window.escapeHtml;
+    container.innerHTML = (subs || []).map(sub => {
+        const audioUrl = window.safeMediaUrl(sub.track_url);
+        return `<article class="track-card"><small>BEAT BY: ${esc(sub.profiles?.username || 'ANON')}</small>${audioUrl ? `<audio src="${esc(audioUrl)}" controls preload="none"></audio>` : '<p>Audio unavailable.</p>'}</article>`;
+    }).join('') || '<p>Пока никто не откликнулся. Будь первым!</p>';
 }
-
-// 4. ЗАГРУЗКА БИТА (От Битмейкера)
 async function submitBeat() {
-    const file = document.getElementById('sub-file').files[0];
-    if (!file || !currentRequestId) return alert("Выбери файл!");
-
+    const { data: { user } } = await _supabase.auth.getUser();
+    if (!user) return alert('Войди в аккаунт!');
+    if (!hasRole('beatmaker')) return alert('Отправлять биты могут только битмейкеры и администраторы.');
+    const fileInput = document.getElementById('sub-file');
+    const file = fileInput?.files?.[0];
+    if (!file || !currentRequestId) return alert('Выбери аудиофайл!');
+    if (!file.type.startsWith('audio/')) return alert('Можно загружать только аудиофайлы.');
+    if (file.size > 25 * 1024 * 1024) return alert('Максимальный размер файла — 25 MB.');
     const btn = document.getElementById('sub-btn');
-    btn.innerText = "UPLOADING...";
-    btn.disabled = true;
-
+    if (btn) { btn.disabled = true; btn.textContent = 'UPLOADING...'; }
+    const fileName = `${user.id}/response_${Date.now()}_${window.safeFileName(file.name)}`;
     try {
-        const fileName = `sub_${Date.now()}_${file.name}`;
-        const { error: upErr } = await _supabase.storage.from('tracks').upload(fileName, file);
-        if (upErr) throw upErr;
-
+        const { error: uploadError } = await _supabase.storage.from('tracks').upload(fileName, file, { contentType: file.type, upsert: false });
+        if (uploadError) throw uploadError;
         const { data: urlData } = _supabase.storage.from('tracks').getPublicUrl(fileName);
-
-        // 1. В отклики
-        await _supabase.from('request_submissions').insert([{
-            request_id: currentRequestId,
-            user_id: window.currentUserId,
-            track_url: urlData.publicUrl
-        }]);
-
-        // 2. В общую ленту POSTS (как ты и хотел)
-        await _supabase.from('posts').insert([{
-            user_id: window.currentUserId,
-            title: "Response to Ref #" + currentRequestId.substring(0,5),
-            track_url: urlData.publicUrl,
-            genre: 'REF_RESPONSE'
-        }]);
-
-        alert("Бит успешно отправлен!");
-        openRequestDetails(currentRequestId);
-    } catch (e) {
-        alert(e.message);
-    } finally {
-        btn.innerText = "ОТПРАВИТЬ";
-        btn.disabled = false;
-    }
+        const { error: submissionError } = await _supabase.from('request_submissions').insert([{ request_id: currentRequestId, user_id: user.id, track_url: urlData.publicUrl }]);
+        if (submissionError) { await _supabase.storage.from('tracks').remove([fileName]); throw submissionError; }
+        const { error: postError } = await _supabase.from('posts').insert([{ user_id: user.id, title: 'Response to Ref #' + String(currentRequestId).slice(0,5), track_url: urlData.publicUrl, genre: 'REF_RESPONSE' }]);
+        if (postError) console.warn('Submission saved, but feed post failed:', postError);
+        if (fileInput) fileInput.value = '';
+        closeModal('upload-sub');
+        alert(postError ? 'Отклик отправлен. Не удалось добавить его в общую ленту.' : 'Бит успешно отправлен!');
+        await openRequestDetails(currentRequestId);
+    } catch (err) { console.error(err); alert(err.message || 'Не удалось отправить бит.'); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = 'ОТПРАВИТЬ'; } }
 }
-
 window.createRequest = createRequest;
 window.fetchRequests = fetchRequests;
 window.openRequestDetails = openRequestDetails;
 window.submitBeat = submitBeat;
-window.prepareUpload = (id) => { currentRequestId = id; openModal('upload-sub'); };
+window.prepareUpload = id => { currentRequestId = id; openModal('upload-sub'); };
