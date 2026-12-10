@@ -20,6 +20,7 @@ async function checkUser() {
             window.currentUserId = null;
             authContainer.innerHTML = '<button class="btn btn-outline" onclick="openModal(\'login\')">Вход</button><button class="btn btn-fill" onclick="openModal(\'reg\')">Join</button>';
             updateRoleUI();
+            if (window.loadCtipLinkStatus) void window.loadCtipLinkStatus();
             const myPosts = document.getElementById('my-posts-container');
             if (myPosts) myPosts.innerHTML = '<p class="empty-state">Sign in to see your releases.</p>';
             return;
@@ -46,6 +47,7 @@ async function checkUser() {
         const nameInput = document.getElementById('new-username');
         if (nameInput && profile?.username) nameInput.value = profile.username;
         updateRoleUI();
+        if (window.loadCtipLinkStatus) void window.loadCtipLinkStatus();
         if (window.fetchMyPosts) await window.fetchMyPosts();
     } catch (err) {
         console.error('Auth bootstrap failed:', err);
