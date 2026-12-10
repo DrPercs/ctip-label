@@ -57,8 +57,8 @@ function updateRoleUI() {
     const canCreateRef = window.userRole === 'artist' || window.userRole === 'admin';
     const form = document.getElementById('create-ref-form');
     const button = document.getElementById('create-ref-btn');
-    if (form) form.hidden = !canCreateRef;
-    if (button) button.hidden = !canCreateRef;
+    if (form) { form.hidden = !canCreateRef; form.style.display = canCreateRef ? 'block' : 'none'; }
+    if (button) { button.hidden = !canCreateRef; button.style.display = canCreateRef ? 'inline-block' : 'none'; }
 }
 
 async function handleAuth(mode) {
