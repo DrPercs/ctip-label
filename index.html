@@ -66,6 +66,15 @@
             <button class="btn btn-fill" onclick="updateProfile()" style="width:100%; margin-top:20px;">СОХРАНИТЬ ВСЁ</button>
         </div>
 
+        <section class="publish-panel" aria-labelledby="publish-heading">
+            <h3 id="publish-heading">PUBLISH A RELEASE</h3>
+            <label for="post-title">Track title</label>
+            <input type="text" id="post-title" maxlength="100" placeholder="Название трека">
+            <label for="post-audio">Audio file (MP3, WAV, etc.)</label>
+            <input type="file" id="post-audio" accept="audio/*">
+            <p class="form-hint">Audio only · Maximum 25 MB</p>
+            <button class="btn btn-fill" id="publish-post-btn" type="button" onclick="createPost()">ВЫЛОЖИТЬ</button>
+        </section>
         <h3 style="margin-top:40px;">МОИ ТРЕКИ / БИТЫ</h3>
         <div id="my-posts-container" class="posts-grid">
             </div>
@@ -143,8 +152,21 @@
     </div>
 </div>
 
+<!-- REQUEST SUBMISSION MODAL -->
+<div id="upload-sub" class="modal" style="display:none;">
+    <div class="modal-content">
+        <h2>DROP A BEAT</h2>
+        <label for="sub-file">Audio file</label>
+        <input type="file" id="sub-file" accept="audio/*">
+        <p class="form-hint">Audio only · Maximum 25 MB</p>
+        <button class="btn btn-fill" id="sub-btn" type="button" onclick="submitBeat()">ОТПРАВИТЬ</button>
+        <button class="btn btn-outline" type="button" onclick="closeModal('upload-sub')">ЗАКРЫТЬ</button>
+    </div>
+</div>
+
 <!-- JS -->
 <script src="js/supabase.js"></script>
+<script src="js/security.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/requests.js"></script>

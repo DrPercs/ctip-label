@@ -289,3 +289,52 @@ body.final-mode .track-card {
         grid-template-columns: 1fr;
     }
 }
+
+
+/* Stability and accessibility additions */
+[hidden] { display: none !important; }
+button:disabled { opacity: .55; cursor: wait; }
+.profile-header {
+    display: flex; align-items: center; gap: 10px; cursor: pointer;
+    color: var(--text); background: transparent; border: 0; padding: 4px;
+}
+.profile-header-text { display: flex; flex-direction: column; text-align: right; gap: 3px; }
+.profile-header-text strong { font-size: .7rem; font-weight: 900; }
+.profile-header-text small { font-size: .55rem; color: var(--accent); }
+.header-avatar {
+    width: 36px; height: 36px; border-radius: 50%;
+    border: 1px solid var(--accent); object-fit: cover; background: #222;
+}
+.publish-panel {
+    max-width: 600px; margin: 30px 0; padding: 22px;
+    background: var(--card); border: 1px solid #222;
+}
+.publish-panel h3 { color: var(--accent); font-size: .8rem; margin-top: 0; }
+.publish-panel label, .modal-content label {
+    display: block; color: var(--gray); font-size: .7rem; margin: 14px 0 6px;
+}
+.publish-panel .btn, .modal-content .btn { margin-top: 12px; }
+.form-hint, .empty-state { color: var(--gray); font-size: .7rem; }
+.track-card-heading, .request-meta, .track-actions {
+    display: flex; justify-content: space-between; align-items: flex-start; gap: 10px;
+}
+.track-author { font-size: .55rem; color: var(--accent); font-weight: 900; }
+.track-title { font-weight: 900; font-size: 1rem; letter-spacing: 1px; overflow-wrap: anywhere; }
+.track-date { font-size: .6rem; color: #777; }
+.track-card audio { display: block; width: 100%; margin: 15px 0; }
+.track-actions { justify-content: flex-start; flex-wrap: wrap; }
+.request-card h3 { overflow-wrap: anywhere; }
+.modal { padding: 20px; overflow-y: auto; }
+.modal-content { max-width: 100%; max-height: calc(100vh - 40px); overflow-y: auto; }
+.modal-content input[type="file"] { margin: 8px 0; }
+.nav-center a:focus-visible, button:focus-visible, input:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 3px;
+}
+@media (max-width: 760px) {
+    header { height: auto; min-height: 72px; padding: 12px 4%; flex-wrap: wrap; gap: 10px; }
+    .nav-center { order: 3; width: 100%; display: flex; gap: 14px; overflow-x: auto; padding: 8px 0; }
+    .nav-center a { white-space: nowrap; margin: 0; font-size: .7rem; }
+    .nav-right { margin-left: auto; }
+    .page { padding: 135px 4% 45px; }
+    .track-card-heading, .request-meta { flex-wrap: wrap; }
+}
