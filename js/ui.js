@@ -46,7 +46,7 @@ function openModal(mode) {
     if (mode === 'create-ref') {
         showPage('requests');
         const form = document.getElementById('create-ref-form');
-        if (form) { form.hidden = false; form.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
+        if (form) { form.hidden = false; form.style.display = 'block'; form.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
         return;
     }
     if (mode === 'upload-sub') {
