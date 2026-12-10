@@ -66,6 +66,17 @@
             <button class="btn btn-fill" onclick="updateProfile()" style="width:100%; margin-top:20px;">СОХРАНИТЬ ВСЁ</button>
         </div>
 
+        <section class="publish-panel" id="ctip-account-link-panel" aria-labelledby="ctip-link-heading">
+            <h3 id="ctip-link-heading">CONNECT YOUR TELEGRAM ACCOUNT</h3>
+            <p class="form-hint" id="ctip-link-status">Checking CTIP account connection…</p>
+            <button class="btn btn-outline" id="ctip-link-generate" type="button" onclick="generateCtipLinkCode()" disabled>GENERATE ONE-TIME CODE</button>
+            <div id="ctip-link-code-area" hidden>
+                <p class="form-hint">Send this command to @CTIPtm_bot within 10 minutes:</p>
+                <p><code id="ctip-link-command"></code></p>
+                <p class="form-hint">The code can be used once. Never share it with anyone else.</p>
+            </div>
+        </section>
+
         <section class="publish-panel" aria-labelledby="publish-heading">
             <h3 id="publish-heading">PUBLISH A RELEASE</h3>
             <label for="post-title">Track title</label>
@@ -169,6 +180,7 @@
 <script src="js/security.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/auth.js"></script>
+<script src="js/account-link.js"></script>
 <script src="js/requests.js"></script>
 <script src="js/posts.js"></script>
 <script src="js/likes.js"></script>
