@@ -1,3 +1,40 @@
-FUCK U!!!
+# CTIP Website
 
-CTIP/CTIP/CTIP
+The Website is the desktop-oriented CTIP client. It preserves the legacy Supabase Auth accounts and the existing Website data model while CTIP's shared identity is being introduced.
+
+## Current Website features
+
+- Supabase Auth email/password registration and login.
+- Legacy member profiles and avatar editing.
+- Audio release publishing and feed.
+- Likes.
+- Artist reference requests and beat submissions.
+- Contest archive / Hall of Fame.
+
+The Website and Telegram CTIP system use the same Supabase project, but they remain separate identities until the owner completes the explicit one-time linking flow. Do not merge accounts by username, display name or email.
+
+## Account linking
+
+The profile page now contains **Connect your Telegram account**. The intended flow is:
+
+1. Sign in with the existing Website account.
+2. Generate a one-time code in My Profile.
+3. Send `/link CODE` to `@CTIPtm_bot`.
+4. The backend links the Telegram CTIP row to the authenticated `profiles.id`.
+
+The Website calls the CTIP backend at `https://ctip-bot.onrender.com/api/account` with the current Supabase access token. The service-role key is never sent to the browser.
+
+**Important:** backend support and migration `017_ctip_unified_identity.sql` are prepared in `DrPercs/ctip-bot`, but the migration has not been executed. The linking panel will remain unavailable until the database migration is approved and applied. Existing data is not automatically merged or rewritten.
+
+## Deployment and configuration
+
+- Frontend repository: `DrPercs/ctip-label`
+- Production website origin: `https://ctip-label.vercel.app`
+- Supabase project is shared with the CTIP bot.
+- The backend CORS allowlist must match the exact production Website origin.
+
+Do not place Supabase service-role credentials in this repository or frontend code.
+
+## Development checks
+
+GitHub Actions runs `node --check` against every JavaScript file in `js/` on pushes and pull requests.
