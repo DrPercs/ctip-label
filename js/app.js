@@ -1,12 +1,11 @@
-window.onload = () => {
+document.addEventListener('DOMContentLoaded', async () => {
     try {
-        checkUser();
-
+        await checkUser();
         const activePage = document.querySelector('.page.active')?.id;
-
-        if (activePage === 'feed') fetchPosts();
-        if (activePage === 'requests') fetchRequests();
-    } catch (e) {
-        console.error(e);
+        if (activePage === 'feed') await fetchPosts();
+        if (activePage === 'requests') await fetchRequests();
+        if (activePage === 'event') await fetchContestSafe();
+    } catch (error) {
+        console.error('CTIP site initialization failed:', error);
     }
-};
+});
