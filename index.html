@@ -1,205 +1,931 @@
 <!DOCTYPE html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Site Restoration — Coming Soon</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;500;700;900&display=swap" rel="stylesheet">
+  <title>CTIP — More Than Music</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
-    html, body { height: 100%; overflow: hidden; }
-    body {
-      font-family: 'Inter', sans-serif;
-      background: #0a0a0f;
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: #000;
       color: #fff;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .accent { color: #ff2222; }
+
+    /* ==== DECK ==== */
+    .deck {
+      display: flex;
+      height: 100%;
+      width: 100%;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-snap-type: x mandatory;
+      scroll-behavior: smooth;
+      scrollbar-width: none;
+    }
+    .deck::-webkit-scrollbar { display: none; }
+
+    .slide {
+      flex: 0 0 100%;
+      height: 100%;
+      overflow-y: auto;
+      scroll-snap-align: start;
       display: flex;
       align-items: center;
       justify-content: center;
+      padding: 80px 64px 120px;
       position: relative;
     }
-
-    /* Плавающие градиентные blob-ы */
-    .blob {
-      position: absolute;
-      border-radius: 50%;
-      filter: blur(90px);
-      opacity: 0.55;
-      animation: float 14s ease-in-out infinite;
-    }
-    .blob-1 { width: 500px; height: 500px; background: #6d28d9; top: -150px; left: -150px; }
-    .blob-2 { width: 450px; height: 450px; background: #0ea5e9; bottom: -150px; right: -120px; animation-delay: -7s; }
-    .blob-3 { width: 350px; height: 350px; background: #ec4899; top: 40%; left: 55%; animation-delay: -4s; opacity: 0.35; }
-
-    @keyframes float {
-      0%, 100% { transform: translate(0, 0) scale(1); }
-      33% { transform: translate(40px, -40px) scale(1.1); }
-      66% { transform: translate(-30px, 30px) scale(0.95); }
+    .slide-inner {
+      width: 100%;
+      max-width: 1200px;
     }
 
-    /* Тонкая сетка сверху */
-    .grid-overlay {
-      position: absolute; inset: 0;
-      background-image:
-        linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
-        linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
-      background-size: 60px 60px;
-      mask-image: radial-gradient(circle at center, black 30%, transparent 75%);
-      -webkit-mask-image: radial-gradient(circle at center, black 30%, transparent 75%);
+    /* ==== TOP PROGRESS ==== */
+    .topbar {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      height: 2px;
+      background: #111;
+      z-index: 200;
+    }
+    .topbar-fill {
+      height: 100%;
+      width: 0%;
+      background: #ff2222;
+      transition: width 0.35s ease;
     }
 
-    .card {
-      position: relative;
-      z-index: 2;
-      padding: 64px 48px;
-      max-width: 680px;
-      width: 90%;
-      text-align: center;
-      background: rgba(255, 255, 255, 0.04);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      border-radius: 28px;
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      box-shadow: 0 30px 80px -20px rgba(109, 40, 217, 0.35);
-      animation: rise 0.9s cubic-bezier(0.22, 1, 0.36, 1) both;
+    /* ==== COUNTER + NAV ==== */
+    .counter {
+      position: fixed;
+      bottom: 32px;
+      left: 32px;
+      font-size: 11px;
+      letter-spacing: 0.3em;
+      color: #444;
+      z-index: 100;
+      font-variant-numeric: tabular-nums;
     }
-    @keyframes rise {
-      from { opacity: 0; transform: translateY(30px); }
-      to { opacity: 1; transform: translateY(0); }
-    }
+    .counter .cur { color: #fff; }
 
-    .badge {
-      display: inline-flex;
+    .nav {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      display: flex;
+      gap: 6px;
+      z-index: 100;
+    }
+    .nav button {
+      width: 46px;
+      height: 46px;
+      background: #000;
+      border: 1px solid #2a2a2a;
+      color: #fff;
+      cursor: pointer;
+      font-size: 16px;
+      font-family: inherit;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .nav button:hover:not(:disabled) {
+      border-color: #ff2222;
+      color: #ff2222;
+    }
+    .nav button:disabled { opacity: 0.15; cursor: not-allowed; }
+
+    /* ==== SLIDE 00 — RESTORATION ==== */
+    .restoration-slide { flex-direction: column; }
+    .restoration-inner {
+      display: flex;
+      flex-direction: column;
       align-items: center;
-      gap: 8px;
-      padding: 8px 18px;
-      border-radius: 999px;
-      background: rgba(109, 40, 217, 0.18);
-      border: 1px solid rgba(139, 92, 246, 0.35);
-      font-size: 13px;
-      font-weight: 500;
-      letter-spacing: 0.5px;
-      color: #c4b5fd;
-      margin-bottom: 28px;
-      text-transform: uppercase;
+      text-align: center;
     }
-    .badge .dot {
-      width: 8px; height: 8px; border-radius: 50%;
-      background: #a78bfa;
-      box-shadow: 0 0 12px #a78bfa;
-      animation: pulse 1.8s ease-in-out infinite;
-    }
-    @keyframes pulse {
-      0%, 100% { opacity: 1; transform: scale(1); }
-      50% { opacity: 0.4; transform: scale(0.85); }
-    }
-
-    h1 {
-      font-size: clamp(2.2rem, 6vw, 4rem);
+    .brand {
+      font-size: clamp(4rem, 18vw, 12rem);
       font-weight: 900;
-      line-height: 1.05;
-      letter-spacing: -1.5px;
-      margin-bottom: 20px;
-      background: linear-gradient(135deg, #ffffff 0%, #c4b5fd 50%, #67e8f9 100%);
-      -webkit-background-clip: text;
-      background-clip: text;
-      -webkit-text-fill-color: transparent;
+      letter-spacing: -0.06em;
+      line-height: 0.85;
+      color: #fff;
+      margin-bottom: 40px;
     }
-    h1 span { display: block; }
-
-    .subtitle {
-      font-size: clamp(1rem, 2vw, 1.15rem);
-      font-weight: 300;
-      color: rgba(255, 255, 255, 0.65);
-      line-height: 1.65;
-      max-width: 480px;
-      margin: 0 auto 40px;
+    .status {
+      font-size: 12px;
+      letter-spacing: 0.4em;
+      text-transform: uppercase;
+      color: #ff2222;
+      font-weight: 600;
+      margin-bottom: 56px;
     }
-
-    /* Прогресс-бар */
-    .progress-wrap {
-      margin-bottom: 12px;
-    }
-    .progress-label {
+    .progress { width: min(420px, 82vw); }
+    .progress-info {
       display: flex;
       justify-content: space-between;
-      font-size: 12px;
-      letter-spacing: 1px;
+      align-items: baseline;
+      font-size: 11px;
+      letter-spacing: 0.25em;
       text-transform: uppercase;
-      color: rgba(255, 255, 255, 0.45);
-      margin-bottom: 10px;
+      color: #666;
+      margin-bottom: 14px;
     }
-    .progress-track {
-      height: 6px;
-      border-radius: 999px;
-      background: rgba(255, 255, 255, 0.08);
-      overflow: hidden;
+    .progress-info .pct {
+      color: #fff;
+      font-weight: 800;
+      font-size: 14px;
+      letter-spacing: 0.1em;
+    }
+    .progress-bar {
+      height: 2px;
+      background: #1a1a1a;
       position: relative;
     }
-    .progress-fill {
-      height: 100%;
-      width: 65%;
-      border-radius: 999px;
-      background: linear-gradient(90deg, #8b5cf6, #06b6d4);
-      box-shadow: 0 0 20px rgba(139, 92, 246, 0.6);
-      animation: shimmer 2.5s ease-in-out infinite;
+    .progress-bar::after {
+      content: "";
+      position: absolute;
+      top: 0; left: 0; bottom: 0;
+      width: 8%;
+      background: #ff2222;
     }
-    @keyframes shimmer {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.7; }
+    .swipe-hint {
+      position: absolute;
+      bottom: 44px;
+      left: 50%;
+      transform: translateX(-50%);
+      font-size: 10px;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: #555;
+      animation: blink 2.4s ease-in-out infinite;
+      white-space: nowrap;
+    }
+    @keyframes blink {
+      0%, 100% { opacity: 0.3; }
+      50% { opacity: 1; }
     }
 
-    .footer-note {
-      margin-top: 40px;
+    /* ==== HERO ==== */
+    .hero-inner { width: 100%; max-width: 1100px; }
+    .hero-label {
+      font-size: 11px;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: #ff2222;
+      font-weight: 600;
+      margin-bottom: 32px;
+    }
+    .hero-title {
+      font-size: clamp(3rem, 10vw, 8rem);
+      font-weight: 900;
+      line-height: 0.9;
+      letter-spacing: -0.045em;
+      color: #fff;
+      margin-bottom: 32px;
+    }
+    .hero-sub {
+      font-size: clamp(1.3rem, 2.6vw, 2rem);
+      color: #fff;
+      font-weight: 300;
+      letter-spacing: -0.01em;
+      margin-bottom: 48px;
+    }
+    .hero-tag {
       font-size: 13px;
-      color: rgba(255, 255, 255, 0.4);
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: #666;
     }
-    .footer-note a {
-      color: #a78bfa;
-      text-decoration: none;
-      border-bottom: 1px dashed rgba(167, 139, 250, 0.5);
-      transition: color 0.2s;
-    }
-    .footer-note a:hover { color: #c4b5fd; }
 
-    @media (max-width: 480px) {
-      .card { padding: 44px 24px; border-radius: 20px; }
+    /* ==== SECTION SLIDES ==== */
+    .section-header {
+      display: flex;
+      align-items: flex-start;
+      gap: 40px;
+      margin-bottom: 56px;
+    }
+    .section-num {
+      font-size: clamp(3.5rem, 9vw, 7rem);
+      font-weight: 900;
+      color: #ff2222;
+      line-height: 0.8;
+      letter-spacing: -0.04em;
+      flex-shrink: 0;
+    }
+    .section-head-text { padding-top: 4px; }
+    .section-title {
+      font-size: clamp(1.8rem, 4.2vw, 3.4rem);
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      line-height: 1;
+      color: #fff;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+    .section-tag {
+      font-size: clamp(0.95rem, 1.4vw, 1.1rem);
+      color: #888;
+      line-height: 1.55;
+      max-width: 720px;
+    }
+    .section-list {
+      list-style: none;
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px 48px;
+    }
+    .section-list li {
+      position: relative;
+      padding-left: 26px;
+      font-size: 15px;
+      color: #d0d0d0;
+      line-height: 1.6;
+    }
+    .section-list li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: calc(0.8em - 1px);
+      width: 12px;
+      height: 1px;
+      background: #ff2222;
+    }
+    .section-note {
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid #1a1a1a;
+      font-size: 13px;
+      color: #777;
+      max-width: 720px;
+      line-height: 1.6;
+    }
+
+    /* ==== TWO WAYS ==== */
+    .two-ways-slide .hero-label { margin-bottom: 56px; }
+    .two-cols {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 64px;
+    }
+    .two-col {
+      border-top: 1px solid #222;
+      padding-top: 24px;
+    }
+    .two-col-num {
+      font-size: 11px;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      color: #ff2222;
+      margin-bottom: 18px;
+      font-weight: 600;
+    }
+    .two-col h3 {
+      font-size: clamp(1.4rem, 2.4vw, 2rem);
+      font-weight: 900;
+      text-transform: uppercase;
+      letter-spacing: -0.01em;
+      margin-bottom: 12px;
+    }
+    .two-col-sub {
+      font-size: 14px;
+      color: #888;
+      line-height: 1.55;
+      margin-bottom: 24px;
+    }
+    .two-col ul {
+      list-style: none;
+    }
+    .two-col ul li {
+      position: relative;
+      padding-left: 24px;
+      font-size: 14px;
+      color: #ccc;
+      line-height: 1.65;
+      margin-bottom: 6px;
+    }
+    .two-col ul li::before {
+      content: "";
+      position: absolute;
+      left: 0;
+      top: calc(0.8em - 1px);
+      width: 10px;
+      height: 1px;
+      background: #ff2222;
+    }
+
+    /* ==== VISION ==== */
+    .vision-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 80px;
+      align-items: center;
+    }
+    .vision-title {
+      font-size: clamp(2.5rem, 5.5vw, 5rem);
+      font-weight: 900;
+      line-height: 0.95;
+      letter-spacing: -0.03em;
+      color: #fff;
+    }
+    .vision-right p {
+      font-size: clamp(1rem, 1.4vw, 1.15rem);
+      line-height: 1.7;
+      color: #b0b0b0;
+      margin-bottom: 20px;
+    }
+    .vision-kicker {
+      color: #fff !important;
+      font-weight: 700;
+      font-size: clamp(1.1rem, 1.6vw, 1.3rem) !important;
+      border-left: 2px solid #ff2222;
+      padding-left: 20px;
+      margin-top: 32px;
+    }
+
+    /* ==== CTIP ID INTRO ==== */
+    .ctipid-intro .hero-title {
+      font-size: clamp(2.4rem, 6.5vw, 5.2rem);
+      margin-bottom: 32px;
+    }
+    .ctipid-intro .hero-sub {
+      font-size: clamp(1rem, 1.6vw, 1.25rem);
+      color: #ccc;
+      font-weight: 400;
+      line-height: 1.6;
+      max-width: 760px;
+      margin-bottom: 24px;
+    }
+    .ctipid-intro .hero-tag {
+      max-width: 760px;
+      font-size: 14px;
+      letter-spacing: 0.02em;
+      text-transform: none;
+      color: #888;
+      line-height: 1.65;
+    }
+
+    /* ==== CTIP ID SECTION ==== */
+    .section-eyebrow {
+      display: inline-block;
+      font-size: 11px;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: #ff2222;
+      font-weight: 600;
+      margin-bottom: 16px;
+    }
+
+    /* ==== FINAL ==== */
+    .final-slide { flex-direction: column; }
+    .final-inner {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+      width: 100%;
+    }
+    .final-label {
+      font-size: 12px;
+      letter-spacing: 0.4em;
+      text-transform: uppercase;
+      color: #ff2222;
+      font-weight: 600;
+      margin-bottom: 40px;
+    }
+    .final-title {
+      font-size: clamp(2.4rem, 7vw, 6rem);
+      font-weight: 900;
+      line-height: 0.95;
+      letter-spacing: -0.03em;
+      color: #fff;
+      margin-bottom: 64px;
+    }
+    .final-foot {
+      font-size: 11px;
+      letter-spacing: 0.35em;
+      text-transform: uppercase;
+      color: #555;
+    }
+
+    /* ==== RESPONSIVE ==== */
+    @media (max-width: 820px) {
+      .slide { padding: 60px 24px 110px; }
+      .section-header { flex-direction: column; gap: 20px; }
+      .section-list { grid-template-columns: 1fr; gap: 10px; }
+      .two-cols { grid-template-columns: 1fr; gap: 40px; }
+      .vision-grid { grid-template-columns: 1fr; gap: 40px; }
+      .section-num { font-size: 4rem; }
+      .section-title { font-size: 1.9rem; }
+      .hero-title { font-size: clamp(2.5rem, 13vw, 4.5rem); }
+      .counter { bottom: 22px; left: 20px; }
+      .nav { bottom: 14px; right: 14px; }
+      .nav button { width: 40px; height: 40px; }
     }
   </style>
 </head>
 <body>
-  <div class="blob blob-1"></div>
-  <div class="blob blob-2"></div>
-  <div class="blob blob-3"></div>
-  <div class="grid-overlay"></div>
 
-  <main class="card">
-    <div class="badge"><span class="dot"></span> Under Reconstruction</div>
+  <div class="topbar"><div class="topbar-fill" id="topbar"></div></div>
 
-    <h1>
-      <span>Site Restoration</span>
-      <span>in Progress</span>
-    </h1>
+  <div class="deck" id="deck">
 
-    <p class="subtitle">
-      Мы обновляем сайт, чтобы сделать его быстрее, красивее и удобнее.
-      Скоро вернёмся — а пока заходите чуть позже.
-    </p>
-
-    <div class="progress-wrap">
-      <div class="progress-label">
-        <span>Rebuilding</span>
-        <span>65%</span>
+    <!-- ============ 00 — RESTORATION ============ -->
+    <section class="slide restoration-slide">
+      <div class="restoration-inner">
+        <div class="brand">CTIP<span class="accent">.</span></div>
+        <div class="status">Restoration in progress</div>
+        <div class="progress">
+          <div class="progress-info">
+            <span>Rebuilding</span>
+            <span class="pct">8%</span>
+          </div>
+          <div class="progress-bar"></div>
+        </div>
       </div>
-      <div class="progress-track">
-        <div class="progress-fill"></div>
-      </div>
-    </div>
+      <div class="swipe-hint">Swipe →</div>
+    </section>
 
-    <p class="footer-note">
-      Уже скоро. Связаться: <a href="mailto:hello@example.com">hello@example.com</a>
-    </p>
-  </main>
+    <!-- ============ 01 — HERO ============ -->
+    <section class="slide hero-slide">
+      <div class="hero-inner">
+        <div class="hero-label">The Independent Music Ecosystem</div>
+        <h1 class="hero-title">More Than<br />Music<span class="accent">.</span></h1>
+        <p class="hero-sub">A Creative Ecosystem.</p>
+        <p class="hero-tag">One platform. Every role. Endless possibilities.</p>
+      </div>
+    </section>
+
+    <!-- ============ 02 — ARTIST HUB ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <span class="section-num">01</span>
+          <div class="section-head-text">
+            <h2 class="section-title">Artist Hub</h2>
+            <p class="section-tag">Everything an independent artist needs to move forward.</p>
+          </div>
+        </header>
+        <ul class="section-list">
+          <li>Discover and purchase beats.</li>
+          <li>Find producers, beatmakers, and sound engineers.</li>
+          <li>Create custom beat requests.</li>
+          <li>Find collaborators for upcoming releases.</li>
+          <li>Build a professional artist profile.</li>
+          <li>Showcase music, projects, and achievements.</li>
+          <li>Connect with other artists.</li>
+          <li>Manage creative projects.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 03 — BEATMAKER HUB ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <span class="section-num">02</span>
+          <div class="section-head-text">
+            <h2 class="section-title">Beatmaker Hub</h2>
+            <p class="section-tag">A dedicated space for beatmakers to showcase and monetize their work.</p>
+          </div>
+        </header>
+        <ul class="section-list">
+          <li>Upload and publish beats.</li>
+          <li>Create a personal beat catalog.</li>
+          <li>Sell instrumentals.</li>
+          <li>Receive custom beat requests.</li>
+          <li>Collaborate with artists and producers.</li>
+          <li>Track sales and statistics.</li>
+          <li>Manage earnings and balance.</li>
+          <li>Build a professional portfolio.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 04 — PRODUCER NETWORK ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <span class="section-num">03</span>
+          <div class="section-head-text">
+            <h2 class="section-title">Producer Network</h2>
+            <p class="section-tag">Production goes beyond making beats.</p>
+          </div>
+        </header>
+        <ul class="section-list">
+          <li>Connect with artists and beatmakers.</li>
+          <li>Find creative partners.</li>
+          <li>Participate in collaborative projects.</li>
+          <li>Build production teams.</li>
+          <li>Discover emerging talent.</li>
+          <li>Work across multiple musical directions.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 05 — ENGINEER HUB ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <span class="section-num">04</span>
+          <div class="section-head-text">
+            <h2 class="section-title">Engineer Hub</h2>
+            <p class="section-tag">A space for audio engineers and sound professionals.</p>
+          </div>
+        </header>
+        <ul class="section-list">
+          <li>Offer mixing and mastering services.</li>
+          <li>Receive service requests.</li>
+          <li>Showcase previous work.</li>
+          <li>Connect with artists and producers.</li>
+          <li>Build a professional portfolio.</li>
+          <li>Find new clients and collaborations.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 06 — CREATIVE NETWORKING ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <span class="section-num">05</span>
+          <div class="section-head-text">
+            <h2 class="section-title">Creative Networking</h2>
+            <p class="section-tag">Music is a collaborative process. CTIP helps people find the right connections.</p>
+          </div>
+        </header>
+        <ul class="section-list">
+          <li>Discover professionals across different roles.</li>
+          <li>Find collaborators based on skills and interests.</li>
+          <li>Connect with people who share your musical vision.</li>
+          <li>Build creative teams.</li>
+          <li>Work on joint releases and projects.</li>
+        </ul>
+        <p class="section-note">Users aren't limited to one role. An artist can also be a producer, beatmaker, or engineer.</p>
+      </div>
+    </section>
+
+    <!-- ============ 07 — REQUEST SYSTEM ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <span class="section-num">06</span>
+          <div class="section-head-text">
+            <h2 class="section-title">Request System</h2>
+            <p class="section-tag">Need something? Find someone who can make it happen.</p>
+          </div>
+        </header>
+        <ul class="section-list">
+          <li>Create custom beat requests.</li>
+          <li>Search for specific creative services.</li>
+          <li>Receive submissions from professionals.</li>
+          <li>Review offers and portfolios.</li>
+          <li>Find the right person for your project.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 08 — PROFILES & PORTFOLIOS ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <span class="section-num">07</span>
+          <div class="section-head-text">
+            <h2 class="section-title">Profiles &amp; Portfolios</h2>
+            <p class="section-tag">Every member gets their own professional identity.</p>
+          </div>
+        </header>
+        <ul class="section-list">
+          <li>Personal profiles.</li>
+          <li>Multiple creative roles.</li>
+          <li>Music and beat showcases.</li>
+          <li>Skills and specializations.</li>
+          <li>Portfolio links.</li>
+          <li>Professional achievements.</li>
+          <li>Community recognition.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 09 — MARKETPLACE ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <span class="section-num">08</span>
+          <div class="section-head-text">
+            <h2 class="section-title">Marketplace</h2>
+            <p class="section-tag">A dedicated marketplace for creative products and services.</p>
+          </div>
+        </header>
+        <ul class="section-list">
+          <li>Beat sales.</li>
+          <li>Instrumental catalogs.</li>
+          <li>Custom production requests.</li>
+          <li>Mixing and mastering services.</li>
+          <li>Opportunities for independent professionals.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 10 — COMMUNITY & DISCOVERY ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <span class="section-num">09</span>
+          <div class="section-head-text">
+            <h2 class="section-title">Community &amp; Discovery</h2>
+            <p class="section-tag">A growing network built around independent music.</p>
+          </div>
+        </header>
+        <ul class="section-list">
+          <li>Discover new artists and producers.</li>
+          <li>Explore creative portfolios.</li>
+          <li>Find emerging talent.</li>
+          <li>Share opportunities.</li>
+          <li>Participate in community initiatives.</li>
+          <li>Build connections beyond your local music scene.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 11 — CTIP ADMINISTRATION ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <span class="section-num">10</span>
+          <div class="section-head-text">
+            <h2 class="section-title">CTIP Administration</h2>
+            <p class="section-tag">A structured ecosystem with dedicated management tools.</p>
+          </div>
+        </header>
+        <ul class="section-list">
+          <li>User and role management.</li>
+          <li>Professional applications and approvals.</li>
+          <li>Content moderation.</li>
+          <li>Request management.</li>
+          <li>Platform statistics.</li>
+          <li>Community management.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 12 — TWO WAYS ============ -->
+    <section class="slide two-ways-slide">
+      <div class="slide-inner">
+        <div class="hero-label">Two Ways to Experience CTIP</div>
+        <div class="two-cols">
+          <div class="two-col">
+            <div class="two-col-num">01 / Telegram</div>
+            <h3>CTIP Telegram Bot</h3>
+            <p class="two-col-sub">Fast, convenient, and accessible from your phone. Designed for everyday actions.</p>
+            <ul>
+              <li>Browse beats.</li>
+              <li>Manage your profile.</li>
+              <li>Upload content.</li>
+              <li>Create requests.</li>
+              <li>Receive notifications.</li>
+              <li>Manage applications.</li>
+              <li>Access personal statistics.</li>
+            </ul>
+          </div>
+          <div class="two-col">
+            <div class="two-col-num">02 / Web</div>
+            <h3>CTIP Web Platform</h3>
+            <p class="two-col-sub">A more complete creative workspace. Designed for deeper interaction.</p>
+            <ul>
+              <li>Explore profiles and portfolios.</li>
+              <li>Discover professionals.</li>
+              <li>Browse the marketplace.</li>
+              <li>Manage creative projects.</li>
+              <li>Explore the community.</li>
+              <li>Access extended platform features.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 13 — OUR VISION ============ -->
+    <section class="slide vision-slide">
+      <div class="slide-inner">
+        <div class="vision-grid">
+          <div class="vision-left">
+            <div class="hero-label">Our Vision</div>
+            <h2 class="vision-title">Create.<br />Connect.<br />Collaborate.<br /><span class="accent">Grow.</span></h2>
+          </div>
+          <div class="vision-right">
+            <p>We believe independent music deserves better infrastructure.</p>
+            <p>Artists shouldn't struggle to find producers. Beatmakers shouldn't struggle to find clients. Engineers shouldn't struggle to find projects.</p>
+            <p>Creative people shouldn't have to search across dozens of disconnected platforms.</p>
+            <p class="vision-kicker">CTIP brings them together.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 14 — CTIP ID INTRO ============ -->
+    <section class="slide ctipid-intro">
+      <div class="hero-inner">
+        <div class="hero-label">CTIP ID</div>
+        <h2 class="hero-title">One Identity.<br />Every Creative Role<span class="accent">.</span></h2>
+        <p class="hero-sub">CTIP ID is your unique digital identity within the CTIP ecosystem. It represents you as a creator, professional, and member of the independent music community.</p>
+        <p class="hero-tag">Whether you're an artist, beatmaker, producer, sound engineer, or all of them at once — CTIP ID brings your creative identity together in one place.</p>
+      </div>
+    </section>
+
+    <!-- ============ 15 — YOUR IDENTITY ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <div class="section-head-text">
+            <div class="section-eyebrow">CTIP ID</div>
+            <h2 class="section-title">Your Identity</h2>
+            <p class="section-tag">One account for your entire creative career.</p>
+          </div>
+        </header>
+        <ul class="section-list">
+          <li>Unique CTIP ID.</li>
+          <li>Custom username.</li>
+          <li>Personal profile.</li>
+          <li>Profile picture and biography.</li>
+          <li>Multiple creative roles.</li>
+          <li>Skills and specializations.</li>
+          <li>Social media and external portfolio links.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 16 — MULTI-ROLE SYSTEM ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <div class="section-head-text">
+            <div class="section-eyebrow">CTIP ID</div>
+            <h2 class="section-title">Multi-Role System</h2>
+            <p class="section-tag">You don't have to choose just one profession. CTIP ID allows you to represent yourself through multiple creative roles.</p>
+          </div>
+        </header>
+        <ul class="section-list">
+          <li>An artist can also be a beatmaker.</li>
+          <li>A producer can also be an engineer.</li>
+          <li>A beatmaker can also release music as an artist.</li>
+        </ul>
+        <p class="section-note">Your identity grows with your creativity.</p>
+      </div>
+    </section>
+
+    <!-- ============ 17 — CREATIVE PORTFOLIO ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <div class="section-head-text">
+            <div class="section-eyebrow">CTIP ID</div>
+            <h2 class="section-title">Your Creative Portfolio</h2>
+            <p class="section-tag">Show the community what you can do.</p>
+          </div>
+        </header>
+        <ul class="section-list">
+          <li>Published beats.</li>
+          <li>Released music.</li>
+          <li>Production credits.</li>
+          <li>Mixing and mastering projects.</li>
+          <li>Collaborations.</li>
+          <li>Creative achievements.</li>
+        </ul>
+        <p class="section-note">Your CTIP ID becomes a central place to showcase your work.</p>
+      </div>
+    </section>
+
+    <!-- ============ 18 — YOUR NETWORK ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <div class="section-head-text">
+            <div class="section-eyebrow">CTIP ID</div>
+            <h2 class="section-title">Your Network</h2>
+            <p class="section-tag">Your creative identity connects you to the rest of the ecosystem.</p>
+          </div>
+        </header>
+        <ul class="section-list">
+          <li>Discover other members.</li>
+          <li>Build professional connections.</li>
+          <li>Find collaborators.</li>
+          <li>Participate in projects.</li>
+          <li>Establish your reputation within CTIP.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ 19 — YOUR REPUTATION ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <div class="section-head-text">
+            <div class="section-eyebrow">CTIP ID</div>
+            <h2 class="section-title">Your Reputation</h2>
+            <p class="section-tag">As you participate in the ecosystem, your profile can reflect your activity and achievements.</p>
+          </div>
+        </header>
+        <ul class="section-list">
+          <li>Verified professional roles.</li>
+          <li>Community badges.</li>
+          <li>Founding Member status.</li>
+          <li>Completed collaborations.</li>
+          <li>Professional milestones.</li>
+        </ul>
+        <p class="section-note">Your reputation becomes part of your creative identity.</p>
+      </div>
+    </section>
+
+    <!-- ============ 20 — ONE ID ============ -->
+    <section class="slide section-slide">
+      <div class="slide-inner">
+        <header class="section-header">
+          <div class="section-head-text">
+            <div class="section-eyebrow">CTIP ID</div>
+            <h2 class="section-title">One ID.<br />The Entire Ecosystem.</h2>
+            <p class="section-tag">CTIP ID connects your activity across CTIP services. Instead of maintaining separate identities for different creative directions, you have one unified account.</p>
+          </div>
+        </header>
+        <p class="section-note" style="margin-top: 24px; border-top: none; padding-top: 0;">
+          Your profile, roles, portfolio, connections, and activity — all connected.
+        </p>
+      </div>
+    </section>
+
+    <!-- ============ 21 — FINAL ============ -->
+    <section class="slide final-slide">
+      <div class="final-inner">
+        <div class="final-label">CTIP ID</div>
+        <h2 class="final-title">Your identity.<br />Your creativity.<br />Your network<span class="accent">.</span></h2>
+        <div class="final-foot">CTIP — More Than Music</div>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="counter">
+    <span class="cur" id="current">01</span> <span style="color:#222;">/</span> <span id="total">22</span>
+  </div>
+
+  <div class="nav">
+    <button id="prev" aria-label="Previous">←</button>
+    <button id="next" aria-label="Next">→</button>
+  </div>
+
+  <script>
+    const deck    = document.getElementById('deck');
+    const slides  = deck.querySelectorAll('.slide');
+    const prevBtn = document.getElementById('prev');
+    const nextBtn = document.getElementById('next');
+    const curEl   = document.getElementById('current');
+    const totEl   = document.getElementById('total');
+    const topbar  = document.getElementById('topbar');
+
+    let index = 0;
+    const total = slides.length;
+    totEl.textContent = String(total).padStart(2, '0');
+
+    function updateUI() {
+      curEl.textContent = String(index + 1).padStart(2, '0');
+      prevBtn.disabled = index === 0;
+      nextBtn.disabled = index === total - 1;
+      topbar.style.width = ((index + 1) / total * 100) + '%';
+    }
+
+    function go(i) {
+      index = Math.max(0, Math.min(total - 1, i));
+      deck.scrollTo({ left: index * deck.clientWidth, behavior: 'smooth' });
+      updateUI();
+    }
+
+    prevBtn.addEventListener('click', () => go(index - 1));
+    nextBtn.addEventListener('click', () => go(index + 1));
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight' || e.key === ' ') { e.preventDefault(); go(index + 1); }
+      if (e.key === 'ArrowLeft')  { e.preventDefault(); go(index - 1); }
+    });
+
+    let raf;
+    deck.addEventListener('scroll', () => {
+      cancelAnimationFrame(raf);
+      raf = requestAnimationFrame(() => {
+        const i = Math.round(deck.scrollLeft / deck.clientWidth);
+        if (i !== index) { index = i; updateUI(); }
+      });
+    });
+
+    window.addEventListener('resize', () => {
+      deck.scrollTo({ left: index * deck.clientWidth });
+    });
+
+    updateUI();
+  </script>
+
 </body>
 </html>
