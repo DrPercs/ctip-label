@@ -20,6 +20,7 @@
     <nav class="nav-center">
         <a href="#" onclick="showPage('home')" class="active">Главная</a>
         <a href="#" onclick="showPage('feed')">POSTS</a>
+        <a href="#" onclick="showPage('ctip-store')">CTIP STORE</a>
         <a href="#" onclick="showPage('requests')">REFS</a>
         <a href="#" id="create-ref-btn" onclick="openModal('create-ref')" style="display:none; color:var(--accent)">+ CREATE REF</a>
         <a href="#" onclick="showPage('event')" style="color: var(--accent); font-weight: 900;">[ EVENT ]</a>
@@ -98,6 +99,14 @@
 <div id="feed" class="page">
     <h2 class="section-title">Latest Releases</h2>
     <div class="grid" id="posts-container"></div>
+
+<!-- CTIP STORE -->
+<div id="ctip-store" class="page">
+    <h2 class="section-title">CTIP STORE</h2>
+    <p class="form-hint" id="ctip-store-status">Live catalog from the CTIP platform.</p>
+    <div class="grid" id="ctip-store-container"></div>
+    <p class="form-hint">Catalog browsing is connected. Website checkout and seller tools will be enabled after unified identity and secure checkout rollout.</p>
+</div>
 </div>
 
 <!-- REFS -->
@@ -183,6 +192,7 @@
 <script src="js/ui.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/account-link.js"></script>
+<script src="js/ctip-store.js"></script>
 <script src="js/requests.js"></script>
 <script src="js/posts.js"></script>
 <script src="js/likes.js"></script>
