@@ -25,11 +25,13 @@ async function loadCtipLinkStatus() {
     const button = document.getElementById('ctip-link-generate');
     const codeArea = document.getElementById('ctip-link-code-area');
     const profileArea = document.getElementById('ctip-link-profile');
+    const refreshButton = document.getElementById('ctip-link-refresh');
     if (!window.currentUser) {
         setAccountLinkMessage('Sign in to connect your existing Telegram CTIP account.');
         if (button) { button.hidden = false; button.disabled = true; }
         if (codeArea) codeArea.hidden = true;
         if (profileArea) profileArea.hidden = true;
+        if (refreshButton) refreshButton.hidden = true;
         return;
     }
     if (button) button.disabled = true;
@@ -49,15 +51,18 @@ async function loadCtipLinkStatus() {
             }
             if (button) button.hidden = true;
             if (codeArea) codeArea.hidden = true;
+            if (refreshButton) refreshButton.hidden = true;
         } else {
             setAccountLinkMessage('Your Website account is not connected to Telegram yet. Generate a one-time code to link them.');
             if (profileArea) profileArea.hidden = true;
             if (button) { button.hidden = false; button.disabled = false; }
+            if (refreshButton) refreshButton.hidden = false;
         }
     } catch (error) {
         setAccountLinkMessage(error.message || 'Could not check the CTIP account connection.');
         if (profileArea) profileArea.hidden = true;
         if (button) { button.hidden = false; button.disabled = false; }
+        if (refreshButton) refreshButton.hidden = false;
     }
 }
 
@@ -71,6 +76,8 @@ async function generateCtipLinkCode() {
         const result = await accountLinkRequest('/link-code', 'POST');
         if (command) command.textContent = '/link ' + result.code;
         if (codeArea) codeArea.hidden = false;
+        const refreshButton = document.getElementById('ctip-link-refresh');
+        if (refreshButton) refreshButton.hidden = false;
         setAccountLinkMessage('One-time code generated. It expires in 10 minutes.');
     } catch (error) {
         setAccountLinkMessage(error.message || 'Could not generate a link code.');
