@@ -1,5 +1,5 @@
 // Website authentication remains based on Supabase Auth.
-// CTIP account linking will be added separately through an explicit one-time code flow.
+// Existing Website accounts can be linked to Telegram CTIP identities with a one-time code.
 window.userRole = 'guest';
 window.userRoles = ['guest'];
 window.currentUser = null;
