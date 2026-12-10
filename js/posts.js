@@ -1,109 +1,65 @@
-// ==========================
-// POSTS SYSTEM (FEED & PROFILE)
-// ==========================
-
-// 1. ГЛАВНАЯ ФУНКЦИЯ ЗАГРУЗКИ ПОСТОВ
+// Posts feed, profile releases and audio publishing.
 async function fetchPosts() {
     const container = document.getElementById('posts-container');
     if (!container) return;
-
-    // Загружаем посты и сразу пытаемся достать юзернеймы
-    const { data: posts, error } = await _supabase
-        .from('posts')
-        .select(`
-            *,
-            profiles (username)
-        `)
-        .order('created_at', { ascending: false });
-
-    if (error) {
-        console.error('Error fetching posts:', error);
-        return;
-    }
-
-    renderPosts(posts, container);
+    container.innerHTML = '<p class="empty-state">LOADING RELEASES...</p>';
+    const { data: posts, error } = await _supabase.from('posts').select('*, profiles(username)').order('created_at', { ascending: false });
+    if (error) { console.error('Error fetching posts:', error); container.innerHTML = '<p class="empty-state">Could not load releases.</p>'; return; }
+    renderPosts(posts || [], container);
 }
 
-// 2. ОТРИСОВКА КАРТОЧЕК (Универсальная)
-function renderPosts(posts, container) {
-    if (!posts || posts.length === 0) {
-        container.innerHTML = '<p style="color:#444;">ПОКА ТУТ ПУСТО...</p>';
-        return;
-    }
+async function fetchMyPosts() {
+    const container = document.getElementById('my-posts-container');
+    if (!container) return;
+    const { data: { user } } = await _supabase.auth.getUser();
+    if (!user) { container.innerHTML = '<p class="empty-state">Sign in to see your releases.</p>'; return; }
+    container.innerHTML = '<p class="empty-state">LOADING YOUR RELEASES...</p>';
+    const { data: posts, error } = await _supabase.from('posts').select('*').eq('user_id', user.id).order('created_at', { ascending: false });
+    if (error) { console.error('Error loading profile releases:', error); container.innerHTML = '<p class="empty-state">Could not load your releases.</p>'; return; }
+    renderPosts(posts || [], container, { showLike: false });
+}
 
+function renderPosts(posts, container, options = {}) {
+    const esc = window.escapeHtml;
+    const media = window.safeMediaUrl;
+    if (!posts.length) { container.innerHTML = '<p class="empty-state">ПОКА ТУТ ПУСТО...</p>'; return; }
     container.innerHTML = posts.map(post => {
-        // Если профиля нет (джоин не сработал), пишем ANON
-        const author = post.profiles?.username || "ANON";
-        
-        return `
-            <div class="track-card">
-                <div style="display:flex; justify-content:space-between; align-items:start; margin-bottom:10px;">
-                    <div>
-                        <div style="font-size:0.5rem; color:var(--accent); font-weight:900;">ARTIST: ${author.toUpperCase()}</div>
-                        <div style="font-weight:900; font-size:1rem; letter-spacing:1px;">${post.title.toUpperCase()}</div>
-                    </div>
-                    <div style="font-size:0.6rem; color:#444;">${new Date(post.created_at).toLocaleDateString()}</div>
-                </div>
-                
-                <audio src="${post.track_url}" controls style="width:100%; height:35px; filter: invert(1); margin: 10px 0;"></audio>
-
-                <div style="display:flex; gap:10px; margin-top:5px;">
-                    <button class="btn" style="padding:5px 10px; font-size:0.7rem;" onclick="toggleLike('${post.id}')">
-                        🔥 <span>${post.likes_count || 0}</span>
-                    </button>
-                </div>
-            </div>
-        `;
+        const author = esc(post.profiles?.username || 'ANON');
+        const title = esc(post.title || 'UNTITLED');
+        const date = post.created_at ? esc(new Date(post.created_at).toLocaleDateString()) : '';
+        const audioUrl = media(post.track_url);
+        const audio = audioUrl ? `<audio src="${esc(audioUrl)}" controls preload="none" aria-label="Audio: ${title}"></audio>` : '<p class="empty-state">Audio unavailable.</p>';
+        const likeButton = options.showLike === false ? '' : `<button class="btn" type="button" onclick="toggleLike('${esc(post.id)}')">🔥 <span>${Number(post.likes_count) || 0}</span></button>`;
+        return `<article class="track-card"><div class="track-card-heading"><div><div class="track-author">ARTIST: ${author.toUpperCase()}</div><div class="track-title">${title.toUpperCase()}</div></div><time class="track-date">${date}</time></div>${audio}<div class="track-actions">${likeButton}</div></article>`;
     }).join('');
 }
 
-// 3. СОЗДАНИЕ НОВОГО ПОСТА
 async function createPost() {
-    const { data: { session } } = await _supabase.auth.getSession();
-    const user = session?.user;
-    if (!user) return alert("Войди в аккаунт!");
-
-    const file = document.getElementById('post-audio').files[0];
-    const title = document.getElementById('post-title').value;
-    if (!file || !title) return alert("Заполни название и выбери файл!");
-
-    const btn = document.querySelector('.apply-container .btn');
-    btn.innerText = "UPLOADING...";
-    btn.disabled = true;
-
+    const { data: { user } } = await _supabase.auth.getUser();
+    if (!user) return alert('Войди в аккаунт!');
+    const fileInput = document.getElementById('post-audio');
+    const titleInput = document.getElementById('post-title');
+    const file = fileInput?.files?.[0];
+    const title = titleInput?.value?.trim();
+    if (!file || !title) return alert('Укажи название и выбери аудиофайл.');
+    if (!file.type.startsWith('audio/')) return alert('Можно загружать только аудиофайлы.');
+    if (file.size > 25 * 1024 * 1024) return alert('Максимальный размер файла — 25 MB.');
+    const btn = document.getElementById('publish-post-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'UPLOADING...'; }
+    const fileName = `${user.id}/${Date.now()}_${window.safeFileName(file.name)}`;
     try {
-        // Грузим в бакет 'tracks' (он у тебя должен быть публичным)
-        const fileName = `${user.id}_${Date.now()}_${file.name}`;
-        const { error: uploadError } = await _supabase.storage
-            .from('tracks')
-            .upload(fileName, file);
-
+        const { error: uploadError } = await _supabase.storage.from('tracks').upload(fileName, file, { contentType: file.type, upsert: false });
         if (uploadError) throw uploadError;
-
-        const { data: urlData } = _supabase.storage
-            .from('tracks')
-            .getPublicUrl(fileName);
-
-        // Сохраняем в таблицу posts
-        const { error: dbError } = await _supabase.from('posts').insert([{
-            user_id: user.id,
-            title: title,
-            track_url: urlData.publicUrl,
-            genre: 'TRAP' // можно добавить поле в HTML позже
-        }]);
-
-        if (dbError) throw dbError;
-
-        alert("Успешно выложено!");
-        location.reload(); 
-    } catch (err) {
-        alert(err.message);
-    } finally {
-        btn.innerText = "ВЫЛОЖИТЬ";
-        btn.disabled = false;
-    }
+        const { data: urlData } = _supabase.storage.from('tracks').getPublicUrl(fileName);
+        const { error: dbError } = await _supabase.from('posts').insert([{ user_id: user.id, title, track_url: urlData.publicUrl, genre: 'TRAP' }]);
+        if (dbError) { await _supabase.storage.from('tracks').remove([fileName]); throw dbError; }
+        alert('Успешно опубликовано!');
+        titleInput.value = ''; fileInput.value = '';
+        await fetchPosts(); await fetchMyPosts();
+    } catch (err) { console.error('Post upload failed:', err); alert(err.message || 'Не удалось опубликовать трек.'); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = 'ВЫЛОЖИТЬ'; } }
 }
-
-// ЭКСПОРТЫ
 window.fetchPosts = fetchPosts;
+window.fetchMyPosts = fetchMyPosts;
+window.renderPosts = renderPosts;
 window.createPost = createPost;
