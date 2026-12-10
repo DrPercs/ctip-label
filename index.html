@@ -4,176 +4,200 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CTIP | HUB</title>
+
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Space+Mono&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <div class="noise"></div>
 
-    <header>
-        <a href="#" class="logo" onclick="showPage('home')">CTIP</a>
-        <nav class="nav-center">
-            <a href="#" id="link-home" onclick="showPage('home')" class="active">Главная</a>
-            <a href="#" id="link-feed" onclick="showPage('feed')">POSTS</a>
-            <a href="#" id="link-event" onclick="showPage('event')" style="color: var(--accent); font-weight: 900;">[ EVENT ]</a>
-            <a href="#" id="link-apply" onclick="showPage('apply')">Вакансии</a>
-            <a href="#" id="link-settings" onclick="showPage('settings')" style="display:none">Настройки</a>
-        </nav>
-        
-        <div class="nav-right" id="auth-buttons">
+<div class="noise"></div>
+
+<header>
+    <a href="#" class="logo" onclick="showPage('home')">CTIP</a>
+
+    <nav class="nav-center">
+        <a href="#" onclick="showPage('home')" class="active">Главная</a>
+        <a href="#" onclick="showPage('feed')">POSTS</a>
+        <a href="#" onclick="showPage('ctip-store')">CTIP STORE</a>
+        <a href="#" onclick="showPage('requests')">REFS</a>
+        <a href="#" id="create-ref-btn" onclick="openModal('create-ref')" style="display:none; color:var(--accent)">+ CREATE REF</a>
+        <a href="#" onclick="showPage('event')" style="color: var(--accent); font-weight: 900;">[ EVENT ]</a>
+        <a href="#" onclick="showPage('apply')">Вакансии</a>
+    </nav>
+
+    <div class="nav-right" id="auth-buttons">
+        <!-- 🔥 ФИКС: передаём режим -->
         <button class="btn btn-outline" onclick="openModal('login')">Вход</button>
         <button class="btn btn-fill" onclick="openModal('reg')">Join</button>
     </div>
+</header>
 
-        <div id="user-dropdown" class="dropdown-menu">
-            <div class="dropdown-header">
-                <span id="dropdown-user-name">USER</span>
-                <small id="dropdown-user-role">ROLE</small>
-            </div>
-            <hr>
-            <a href="#" onclick="showPage('feed'); closeDropdown()">Лента релизов</a>
-            <a href="#" onclick="showPage('liked-bits'); closeDropdown()">Liked Beats 🔥</a>
-            <a href="#" onclick="showPage('settings'); closeDropdown()">Настройки</a>
-            <hr>
-            <a href="#" onclick="logout()" class="exit-link">Выйти</a>
-        </div>
-    </header>
+<main>
 
-    <main>
-        <div id="home" class="page active">
-            <div class="hero">
-                <p class="est">EST. 2026</p>
-                <h1>FUTURE OF <br>SOUND</h1>
-                <button class="btn btn-fill" onclick="showPage('apply')">СТАТЬ ЧАСТЬЮ</button>
-            </div>
-        </div>
+<!-- HOME -->
+<div id="home" class="page active">
+    <div class="hero">
+        <p class="est">EST. 2026</p>
+        <h1>FUTURE OF <br>SOUND</h1>
+        <button class="btn btn-fill" onclick="showPage('apply')">СТАТЬ ЧАСТЬЮ</button>
+    </div>
+</div>
 
-        <div id="feed" class="page">
-            <div id="admin-editor" style="display: none; margin-bottom: 50px;">
-                <h2>NEW DROP</h2>
-                <div class="input-group">
-                    <label>Название трека</label>
-                    <input type="text" id="post-title" placeholder="Track Name">
-                </div>
-                <div class="input-group">
-                    <label>Жанр</label>
-                    <input type="text" id="post-genre" placeholder="Experimental">
-                </div>
-                <div class="input-group">
-                    <label>Аудиофайл (MP3)</label>
-                    <input type="file" id="post-audio" accept="audio/mpeg">
-                </div>
-                <div class="input-group">
-                    <label>Описание</label>
-                    <textarea id="post-desc" placeholder="Release notes..."></textarea>
-                </div>
-                <button class="btn btn-fill" id="upload-btn" onclick="createPost()">Опубликовать релиз</button>
+    <div id="profile" class="page">
+    <div class="apply-container">
+        <h2>MY PROFILE</h2>
+        <div id="profile-edit-ui">
+            <div style="text-align:center; margin-bottom:20px;">
+                <img id="profile-preview-img" src="https://i.imgur.com/6VBx3io.png" style="width:100px; height:100px; border-radius:50%; border:2px solid var(--accent); object-fit:cover;">
             </div>
+            
+            <label>Никнейм:</label>
+            <input type="text" id="new-username" placeholder="Твой ник">
+            
+            <label>Сменить аватар:</label>
+            <input type="file" id="new-avatar" accept="image/*">
 
-            <h2 class="section-title">Latest Releases</h2>
-            <div class="grid" id="posts-container">
-                <p>Загрузка контента...</p>
-            </div>
+            <hr style="border:0; border-top:1px solid #222; margin:20px 0;">
+            
+            <label>Новый пароль (оставь пустым, если не хочешь менять):</label>
+            <input type="password" id="new-password" placeholder="********">
+            
+            <button class="btn btn-fill" onclick="updateProfile()" style="width:100%; margin-top:20px;">СОХРАНИТЬ ВСЁ</button>
         </div>
 
-        <div id="apply" class="page">
-            <div class="apply-container">
-                <h2>APPLICATION</h2>
-                <form action="https://formspree.io/f/mzdaqvkq" method="POST">
-                    <input type="text" name="alias" placeholder="ALIAS" required>
-                    <input type="email" name="email" placeholder="EMAIL" required>
-                    <textarea name="message" placeholder="PORTFOLIO LINKS"></textarea>
-                    <button type="submit" class="btn btn-fill" style="width:100%">Отправить</button>
-                </form>
+        <section class="publish-panel" id="ctip-account-link-panel" aria-labelledby="ctip-link-heading">
+            <h3 id="ctip-link-heading">CONNECT YOUR TELEGRAM ACCOUNT</h3>
+            <p class="form-hint" id="ctip-link-status">Checking CTIP account connection…</p>
+            <p class="form-hint" id="ctip-link-profile" hidden style="white-space:pre-line"></p>
+            <button class="btn btn-outline" id="ctip-link-generate" type="button" onclick="generateCtipLinkCode()" disabled>GENERATE ONE-TIME CODE</button>
+            <button class="btn btn-outline" id="ctip-link-refresh" type="button" onclick="loadCtipLinkStatus()" hidden>CHECK CONNECTION</button>
+            <div id="ctip-link-code-area" hidden>
+                <p class="form-hint">Send this command to @CTIPtm_bot within 10 minutes:</p>
+                <p><code id="ctip-link-command"></code></p>
+                <p class="form-hint">The code can be used once. Never share it with anyone else.</p>
             </div>
-        </div>
+        </section>
 
-        <div id="settings" class="page">
-            <div style="max-width: 400px; margin: 0 auto; background: var(--card); padding: 30px; border: 1px solid #1a1a1a;">
-                <h2 style="margin-top:0">PROFILE SETTINGS</h2>
-                
-                <div style="text-align: center; margin-bottom: 20px;">
-                    <img id="settings-avatar-preview" src="https://via.placeholder.com/100" style="width: 100px; height: 100px; border-radius: 50%; object-fit: cover; border: 2px solid var(--accent);">
-                    <input type="file" id="settings-avatar-input" accept="image/*" style="display:none">
-                    <button class="btn btn-outline" style="display:block; width:100%; margin-top:10px;" onclick="document.getElementById('settings-avatar-input').click()">Изменить фото</button>
-                </div>
-
-                <div class="input-group">
-                    <label>Display Name (Alias)</label>
-                    <input type="text" id="settings-username" placeholder="New nickname">
-                </div>
-                
-                <button class="btn btn-fill" style="width: 100%; margin-bottom: 30px;" onclick="updateProfile()">Сохранить профиль</button>
-
-                <hr style="border: 0; border-top: 1px solid #222; margin-bottom: 30px;">
-
-                <h2 style="font-size: 1.2rem;">CHANGE PASSWORD</h2>
-                <div class="input-group">
-                    <input type="password" id="settings-password" placeholder="New Password">
-                </div>
-                <button class="btn btn-outline" style="width: 100%;" onclick="updatePassword()">Обновить пароль</button>
+        <section class="publish-panel" aria-labelledby="publish-heading">
+            <h3 id="publish-heading">PUBLISH A RELEASE</h3>
+            <label for="post-title">Track title</label>
+            <input type="text" id="post-title" maxlength="100" placeholder="Название трека">
+            <label for="post-audio">Audio file (MP3, WAV, etc.)</label>
+            <input type="file" id="post-audio" accept="audio/*">
+            <p class="form-hint">Audio only · Maximum 25 MB</p>
+            <button class="btn btn-fill" id="publish-post-btn" type="button" onclick="createPost()">ВЫЛОЖИТЬ</button>
+        </section>
+        <h3 style="margin-top:40px;">МОИ ТРЕКИ / БИТЫ</h3>
+        <div id="my-posts-container" class="posts-grid">
             </div>
-        </div>
+    </div>
+</div>
 
-        <div id="liked-bits" class="page">
-            <div style="padding: 20px;">
-                <h2 class="section-title">LIKED BITS BASE</h2>
-                <p style="opacity: 0.5; margin-bottom: 30px; font-family: 'Space Mono', monospace;">Твоя личная подборка битов</p>
-                <div class="grid" id="liked-bits-container">
-                    </div>
-            </div>
-        </div>
-    </main>
+<!-- POSTS -->
+<div id="feed" class="page">
+    <h2 class="section-title">Latest Releases</h2>
+    <div class="grid" id="posts-container"></div>
 
-    <div id="event" class="page">
-    <div class="container">
-        <h2 class="section-title" id="event-title">CONTEST: BAD LOOPS</h2>
-        
-        <div id="leaderboard" style="display:none; margin-bottom: 40px;">
-            <h3 style="text-align:center; color:gold;">TOP 3 LEADERBOARD</h3>
-            <div class="podium" id="podium-container"></div>
-        </div>
+<!-- CTIP STORE -->
+<div id="ctip-store" class="page">
+    <h2 class="section-title">CTIP STORE</h2>
+    <p class="form-hint" id="ctip-store-status">Live catalog from the CTIP platform.</p>
+    <div class="grid" id="ctip-store-container"></div>
+    <p class="form-hint">Catalog browsing is connected. Website checkout and seller tools will be enabled after unified identity and secure checkout rollout.</p>
+</div>
+</div>
 
-        <div id="admin-event-controls" style="display:none; margin-top:20px; padding:15px; background:rgba(255,0,0,0.1);">
-    <h4>EVENT CONTROL</h4>
-    <button class="btn btn-outline" id="toggle-final-btn" onclick="toggleFinalStage()">START FINAL</button>
-    <button class="btn btn-fill" onclick="toggleArchive()" style="background:gold; color:black;">CLOSE & ARCHIVE</button>
+<!-- REFS -->
+<div id="requests" class="page">
+    <h2 class="section-title">REF REQUESTS</h2>
+
+    <div id="create-ref-form" style="display:none; max-width:600px; margin-bottom:40px; background: var(--card); padding: 20px; border: 1px solid #222;">
+        <h3 style="font-size: 0.7rem; color: var(--accent); margin-bottom: 15px;">NEW REQUEST</h3>
+        <input type="text" id="req-title" placeholder="Type beat name (e.g. Dark Trap)">
+        <input type="number" id="req-bpm" placeholder="BPM">
+        <input type="text" id="req-style" placeholder="Style (rage, drill...)">
+        <textarea id="req-desc" placeholder="Describe vibe or technical task"></textarea>
+        <button class="btn btn-fill" onclick="createRequest()" style="width:100%">ОПУБЛИКОВАТЬ РЕФ</button>
     </div>
 
-        <div id="submission-ui">
-            <div class="info-block" style="border: 1px solid #333; padding: 20px; margin-bottom: 30px;">
-                <hr style="border-color:#222">
-                <h3>ЗАГРУЗИТЬ СВОЙ БИТ</h3>
-                <input type="text" id="contest-author" placeholder="Твой ник / Телега">
-                <input type="file" id="contest-file" accept="audio/mpeg" style="margin: 10px 0;">
-                <button class="btn btn-fill" id="contest-upload-btn" onclick="uploadContestBit()">ОТПРАВИТЬ</button>
-            </div>
-        </div>
+    <div class="grid" id="requests-container"></div>
+</div>
 
-        <h3 id="contest-status-text">ВСЕ УЧАСТНИКИ:</h3>
+<!-- ОДИН РЕФ -->
+<div id="request-detail" class="page"> <button class="btn btn-outline" onclick="showPage('requests')">< НАЗАД</button>
+    <h2 id="request-title-detail" style="margin-top:20px;"></h2>
+    
+    <div id="submissions-list" class="grid" style="margin-top:30px;">
+        </div>
+</div>
+
+<!-- EVENT -->
+<div id="event" class="page">
+    <div id="podium-container" class="podium" style="min-height: 300px; display: flex; align-items: flex-end; justify-content: center; gap: 20px; margin-top: 100px;">
+    </div>
+    <div class="container">
+        <h2 class="section-title">CONTEST</h2>
         <div class="grid" id="contest-grid"></div>
     </div>
 </div>
 
-    <div id="authModal" class="modal">
-        <div class="modal-content">
-            <h2 id="modalTitle">ВХОД</h2>
-            <div class="input-group">
-                <input type="text" id="auth-username" placeholder="Твой Ник (Alias)" style="display:none;">
-            </div>
-            <div class="input-group">
-                <input type="email" id="auth-email" placeholder="Email">
-            </div>
-            <div class="input-group">
-                <input type="password" id="auth-password" placeholder="Password">
-            </div>
-            <button class="btn btn-fill" id="auth-submit-btn" style="width:100%">Продолжить</button>
-            <button class="btn btn-outline" onclick="closeModal()" style="width:100%; margin-top:10px;">Отмена</button>
-        </div>
+<!-- APPLY -->
+<div id="apply" class="page">
+    <div class="apply-container">
+        <h2>APPLICATION</h2>
+        <form action="https://formspree.io/f/mzdaqvkq" method="POST">
+            <input type="text" name="alias" placeholder="ALIAS" required>
+            <input type="email" name="email" placeholder="EMAIL" required>
+            <textarea name="message" placeholder="PORTFOLIO LINKS"></textarea>
+            <button type="submit" class="btn btn-fill" style="width:100%">Отправить</button>
+        </form>
     </div>
+</div>
 
-    <script src="app.js"></script>
+</main>
+
+<!-- AUTH MODAL -->
+<div id="authModal" class="modal" style="display:none;">
+    <div class="modal-content">
+        <h2 id="modalTitle">ВХОД</h2>
+
+        <input type="text" id="auth-username" placeholder="Ник" style="display:none;">
+        <input type="email" id="auth-email" placeholder="Email">
+        <input type="password" id="auth-password" placeholder="Password">
+
+        <!-- 🔥 ФИКС: одна кнопка + режим -->
+        <button class="btn btn-fill" onclick="handleAuth(currentMode)">Продолжить</button>
+
+        <button class="btn btn-outline" onclick="closeModal()">Закрыть</button>
+    </div>
+</div>
+
+<!-- REQUEST SUBMISSION MODAL -->
+<div id="upload-sub" class="modal" style="display:none;">
+    <div class="modal-content">
+        <h2>DROP A BEAT</h2>
+        <label for="sub-file">Audio file</label>
+        <input type="file" id="sub-file" accept="audio/*">
+        <p class="form-hint">Audio only · Maximum 25 MB</p>
+        <button class="btn btn-fill" id="sub-btn" type="button" onclick="submitBeat()">ОТПРАВИТЬ</button>
+        <button class="btn btn-outline" type="button" onclick="closeModal('upload-sub')">ЗАКРЫТЬ</button>
+    </div>
+</div>
+
+<!-- JS -->
+<script src="js/supabase.js"></script>
+<script src="js/security.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/auth.js"></script>
+<script src="js/account-link.js"></script>
+<script src="js/ctip-store.js"></script>
+<script src="js/requests.js"></script>
+<script src="js/posts.js"></script>
+<script src="js/likes.js"></script>
+<script src="js/app.js"></script>
+
 
     <footer class="main-footer">
     <div class="footer-content">
@@ -191,16 +215,16 @@
 
         <div class="footer-section">
             <h4 class="system-label">SYSTEM</h4>
-            <a href="#" class="footer-link small-text">PRIVACY POLICY</a>
-            <a href="#" class="footer-link small-text">TERMS OF SERVICE</a>
-            <p class="copyright">© 2026 CUTTERZ LAB. ALL RIGHTS RESERVED.</p>
+            <a href="#" class="footer-link">TERMS OF USE</a>
+            <div class="system-status">
+                <span class="status-dot"></span>
+                SYSTEM ACTIVE / V.2.0
+            </div>
         </div>
+    </div>
+    <div style="text-align: center; margin-top: 40px; font-size: 0.6rem; color: #222; letter-spacing: 5px;">
+        © CTIP LABEL 2026 / ALL RIGHTS RESERVED
     </div>
 </footer>
 </body>
 </html>
-
-
-
-
-
