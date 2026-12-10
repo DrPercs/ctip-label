@@ -338,3 +338,41 @@ button:disabled { opacity: .55; cursor: wait; }
     .page { padding: 135px 4% 45px; }
     .track-card-heading, .request-meta { flex-wrap: wrap; }
 }
+
+/* CTIP Store — public catalog cards */
+.ctip-store-art {
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    background: #080808;
+    border: 1px solid #222;
+    margin-bottom: 15px;
+}
+.ctip-store-cover {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.ctip-store-cover-empty {
+    display: grid;
+    place-items: center;
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    font-weight: 900;
+    letter-spacing: .3em;
+}
+.ctip-store-prices {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--accent);
+    font-family: 'Space Mono', monospace;
+    font-size: .58rem;
+    line-height: 1.6;
+}
+.ctip-store-card .request-meta {
+    color: var(--gray);
+    font-size: .65rem;
+}
