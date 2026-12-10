@@ -44,7 +44,7 @@ async function loadCtipLinkStatus() {
                     status.member_number ? 'Member #' + status.member_number : '',
                     status.ctip_bio || ''
                 ].filter(Boolean);
-                profileArea.textContent = details.join('\\n');
+                profileArea.textContent = details.join('\n');
                 profileArea.hidden = false;
             }
             if (button) button.hidden = true;
