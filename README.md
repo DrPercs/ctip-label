@@ -10,6 +10,10 @@ The Website is the desktop-oriented CTIP client. It preserves the legacy Supabas
 - Likes.
 - Artist reference requests and beat submissions.
 - Contest archive / Hall of Fame.
+- Public CTIP Store browsing with live catalog data, covers and playable previews from the shared CTIP backend.
+- Explicit Website-to-Telegram account linking for existing members.
+
+The Website Store is currently read-only: Website checkout and seller management are not enabled yet.
 
 The Website and Telegram CTIP system use the same Supabase project, but they remain separate identities until the owner completes the explicit one-time linking flow. Do not merge accounts by username, display name or email.
 
