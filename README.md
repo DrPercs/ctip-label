@@ -38,3 +38,5 @@ Do not place Supabase service-role credentials in this repository or frontend co
 ## Development checks
 
 GitHub Actions runs `node --check` against every JavaScript file in `js/` on pushes and pull requests.
+
+The shared identity model and backend API contract are documented in [`DrPercs/ctip-bot/docs/UNIFIED_IDENTITY_AND_API.md`](https://github.com/DrPercs/ctip-bot/blob/main/docs/UNIFIED_IDENTITY_AND_API.md).
