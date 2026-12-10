@@ -24,7 +24,7 @@ The profile page now contains **Connect your Telegram account**. The intended fl
 
 The Website calls the CTIP backend at `https://ctip-bot.onrender.com/api/account` with the current Supabase access token. The service-role key is never sent to the browser.
 
-**Important:** backend support and migration `017_ctip_unified_identity.sql` are prepared in `DrPercs/ctip-bot`, but the migration has not been executed. The linking panel will remain unavailable until the database migration is approved and applied. Existing data is not automatically merged or rewritten.
+**Important:** backend support and migrations `017_ctip_unified_identity.sql` and `019_ctip_account_link_rate_limit.sql` are prepared in `DrPercs/ctip-bot`, but neither migration has been executed. The linking panel will remain unavailable until both migrations are reviewed, approved and applied in that order. Existing data is not automatically merged or rewritten. Once linked, the Website profile displays the CTIP ID, roles, member number and bio from the existing Telegram identity.
 
 ## Deployment and configuration
 
