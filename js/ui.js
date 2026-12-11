@@ -8,6 +8,7 @@ function showPage(pageId) {
     if (pageId === 'ctip-store' && window.fetchCtipStore) fetchCtipStore();
     if (pageId === 'profile' && window.fetchMyPosts) fetchMyPosts();
     if (pageId === 'requests' && window.fetchRequests) fetchRequests();
+    if (pageId === 'engineering' && window.loadEngineering) loadEngineering();
     if (pageId === 'event') fetchContestSafe();
     window.scrollTo({ top: 0, behavior: 'smooth' });
 }
