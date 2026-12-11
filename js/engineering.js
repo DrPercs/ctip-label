@@ -76,8 +76,8 @@ async function openEngineeringOrderDetails(id){
   document.getElementById('eng-pay-btn')?.addEventListener('click',()=>engineeringAction(id,'pay').then(()=>alert('Quote paid from CTIP Balance.')).catch(e=>alert(e.message)));
   document.getElementById('eng-approve-btn')?.addEventListener('click',()=>engineeringAction(id,'approve').then(()=>alert('Delivery approved and escrow released.')).catch(e=>alert(e.message)));
   document.getElementById('eng-delivery-file')?.addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;const fd=new FormData();fd.append('file',file);try{await engineeringApi('/orders/'+encodeURIComponent(id)+'/delivery',{method:'POST',body:fd});alert('Delivery sent for review.');await openEngineeringOrderDetails(id);}catch(x){alert(x.message);}});
-  document.getElementById('eng-source-btn')?.addEventListener('click',()=>engineeringDownloadBlob(id,'source'));
-  document.getElementById('eng-delivery-download-btn')?.addEventListener('click',()=>engineeringDownloadBlob(id,'delivery'));
+  document.getElementById('eng-source-btn')?.addEventListener('click',()=>engineeringDownloadBlob(id,'source').catch(e=>alert(e.message)));
+  document.getElementById('eng-delivery-download-btn')?.addEventListener('click',()=>engineeringDownloadBlob(id,'delivery').catch(e=>alert(e.message)));
   document.getElementById('eng-back-btn')?.addEventListener('click',loadEngineering);
  }catch(e){alert(e.message);}
 }
