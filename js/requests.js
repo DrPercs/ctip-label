@@ -61,20 +61,26 @@ async function fetchRequests() {
     if (mineContainer) mineContainer.innerHTML = '<p class="empty-state">LOADING YOUR REQUESTS…</p>';
     const status = document.getElementById('requests-status-filter')?.value || 'open';
     try {
-        const [requests, mine] = await Promise.all([
+        const [requests, mineResult] = await Promise.all([
             requestsApi('?status=' + encodeURIComponent(status)),
             _supabase.auth.getSession().then(({ data: { session } }) =>
-                session ? requestsApi('/mine').catch(() => []) : [])
+                session
+                    ? requestsApi('/mine').then(data => ({ data: data || [], error: null }))
+                        .catch(error => ({ data: [], error }))
+                    : ({ data: [], error: null }))
         ]);
+        const mine = mineResult.data;
         myRequestIds = new Set((mine || []).map(item => item.id));
         const esc = requestEscape;
         container.innerHTML = requests?.length
             ? requests.map(item => requestCard(item, myRequestIds.has(item.id))).join('')
             : '<p class="empty-state">NO ' + esc(status.toUpperCase()) + ' REQUESTS YET.</p>';
         if (mineContainer) {
-            mineContainer.innerHTML = mine?.length
-                ? mine.map(item => requestCard(item, true)).join('')
-                : '<p class="empty-state">YOU HAVEN’T CREATED ANY REQUESTS YET.</p>';
+            mineContainer.innerHTML = mineResult.error
+                ? '<p class="empty-state">COULD NOT LOAD YOUR REQUESTS: ' + requestEscape(mineResult.error.message) + '</p>'
+                : mine?.length
+                    ? mine.map(item => requestCard(item, true)).join('')
+                    : '<p class="empty-state">YOU HAVEN’T CREATED ANY REQUESTS YET.</p>';
         }
         bindRequestCards(container);
         if (mineContainer) bindRequestCards(mineContainer);
