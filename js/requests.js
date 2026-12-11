@@ -236,3 +236,9 @@ window.fetchRequests = fetchRequests;
 window.createRequest = createRequest;
 window.openRequestDetails = openRequestDetails;
 window.closeRequestSubmit = closeRequestSubmit;
+
+document.getElementById('create-request-form')?.addEventListener('submit', event => {
+    event.preventDefault();
+    createRequest();
+});
+document.getElementById('requests-status-filter')?.addEventListener('change', fetchRequests);
