@@ -1,85 +1,238 @@
-if (!window.currentUserId) window.currentUserId = null;
-if (!window.userRole) window.userRole = 'guest';
-let currentRequestId = null;
-function hasRole(role) {
-    const roles = Array.isArray(window.userRoles) ? window.userRoles : [window.userRole];
-    return roles.includes(role) || roles.includes('admin');
+// Unified CTIP Requests client. All records live in ctip_beat_requests.
+const CTIP_REQUESTS_API = 'https://ctip-bot.onrender.com/api/requests';
+const CTIP_REQUESTS_ORIGIN = 'https://ctip-bot.onrender.com';
+let activeRequestId = null;
+let myRequestIds = new Set();
+
+function requestEscape(value) {
+    return window.escapeHtml(String(value == null ? '' : value));
 }
+
+async function requestsApi(path = '', options = {}) {
+    const headers = { ...(options.headers || {}) };
+    const { data: { session } } = await _supabase.auth.getSession();
+    if (session?.access_token) headers.Authorization = 'Bearer ' + session.access_token;
+    if (options.body && !headers['Content-Type']) headers['Content-Type'] = 'application/json';
+    const response = await fetch(CTIP_REQUESTS_API + path, {
+        ...options, headers, cache: 'no-store', credentials: 'omit'
+    });
+    const raw = await response.text();
+    let data = null;
+    try { data = raw ? JSON.parse(raw) : null; } catch (_) {}
+    if (!response.ok) {
+        const message = data?.message || data?.error || raw || 'CTIP Requests is temporarily unavailable.';
+        throw new Error(message);
+    }
+    return data;
+}
+
+function requestAuthorLabel(request) {
+    const author = request.author || {};
+    return (author.name || 'CTIP Member') + (author.ctip_id ? ' · ' + author.ctip_id : '');
+}
+
+function requestCard(request, owner = false) {
+    const id = requestEscape(request.id);
+    const status = requestEscape((request.status || 'open').toUpperCase());
+    const reference = request.reference_url
+        ? '<a class="request-reference" href="' + requestEscape(request.reference_url) + '" target="_blank" rel="noopener noreferrer">OPEN REFERENCE ↗</a>'
+        : '';
+    return '<article class="track-card request-card">' +
+        '<div class="request-meta"><small>BY: ' + requestEscape(requestAuthorLabel(request)) +
+        '</small><small>' + status + '</small></div>' +
+        '<h3>' + requestEscape(request.title) + '</h3>' +
+        '<p>' + requestEscape(request.description) + '</p>' +
+        '<div class="request-meta"><span>' + requestEscape(request.genre || 'Any genre') +
+        '</span><span>' + requestEscape(request.bpm_range || 'Any BPM') + '</span></div>' +
+        (request.mood ? '<p class="form-hint">MOOD: ' + requestEscape(request.mood) + '</p>' : '') +
+        (request.budget_note ? '<p class="form-hint">BUDGET: ' + requestEscape(request.budget_note) + '</p>' : '') +
+        reference +
+        '<div class="track-actions"><button class="btn btn-outline" type="button" data-request-open="' + id + '">OPEN REQUEST</button>' +
+        (owner && request.status === 'open'
+            ? '<button class="btn btn-outline" type="button" data-request-close="' + id + '">CLOSE</button>' : '') +
+        '</div></article>';
+}
+
 async function fetchRequests() {
     const container = document.getElementById('requests-container');
+    const mineContainer = document.getElementById('my-requests-container');
     if (!container) return;
-    container.innerHTML = '<p class="empty-state">LOADING REQUESTS...</p>';
-    const { data: requests, error } = await _supabase.from('requests').select('*, profiles(username)').order('created_at', { ascending: false });
-    if (error) { console.error('Could not load requests:', error); container.innerHTML = '<p class="empty-state">Could not load requests.</p>'; return; }
-    if (!requests?.length) { container.innerHTML = '<p class="empty-state">ПОКА НЕТ АКТИВНЫХ РЕФОВ.</p>'; return; }
-    const esc = window.escapeHtml;
-    container.innerHTML = requests.map(req => {
-        const isMyRef = req.user_id === window.currentUserId;
-        const showListenBtn = hasRole('admin') || isMyRef;
-        const showDropBtn = (hasRole('admin') || hasRole('beatmaker')) && !isMyRef;
-        return `<article class="track-card request-card"><div class="request-meta"><small>REQ BY: ${esc(req.profiles?.username || 'ANON')}</small><small>${esc(req.bpm || '?')} BPM | ${esc(req.style || 'ANY')}</small></div><h3>${esc(req.title || 'UNTITLED')}</h3><p>${esc(req.description || '')}</p><div class="track-actions">${showListenBtn ? `<button class="btn btn-outline" onclick="openRequestDetails('${esc(req.id)}')">СЛУШАТЬ ОТКЛИКИ</button>` : ''}${showDropBtn ? `<button class="btn btn-fill" onclick="prepareUpload('${esc(req.id)}')">DROP BEAT</button>` : ''}</div></article>`;
-    }).join('');
+    container.innerHTML = '<p class="empty-state">LOADING CTIP REQUESTS…</p>';
+    if (mineContainer) mineContainer.innerHTML = '<p class="empty-state">LOADING YOUR REQUESTS…</p>';
+    const status = document.getElementById('requests-status-filter')?.value || 'open';
+    try {
+        const [requests, mine] = await Promise.all([
+            requestsApi('?status=' + encodeURIComponent(status)),
+            _supabase.auth.getSession().then(({ data: { session } }) =>
+                session ? requestsApi('/mine').catch(() => []) : [])
+        ]);
+        myRequestIds = new Set((mine || []).map(item => item.id));
+        const esc = requestEscape;
+        container.innerHTML = requests?.length
+            ? requests.map(item => requestCard(item, myRequestIds.has(item.id))).join('')
+            : '<p class="empty-state">NO ' + esc(status.toUpperCase()) + ' REQUESTS YET.</p>';
+        if (mineContainer) {
+            mineContainer.innerHTML = mine?.length
+                ? mine.map(item => requestCard(item, true)).join('')
+                : '<p class="empty-state">YOU HAVEN’T CREATED ANY REQUESTS YET.</p>';
+        }
+        bindRequestCards(container);
+        if (mineContainer) bindRequestCards(mineContainer);
+    } catch (error) {
+        console.error('CTIP Requests load failed:', error);
+        container.innerHTML = '<p class="empty-state">' + requestEscape(error.message) + '</p>';
+        if (mineContainer) mineContainer.innerHTML = '<p class="empty-state">Sign in and link your CTIP account to manage requests.</p>';
+    }
 }
+
+function bindRequestCards(container) {
+    container.querySelectorAll('[data-request-open]').forEach(button =>
+        button.addEventListener('click', () => openRequestDetails(button.dataset.requestOpen)));
+    container.querySelectorAll('[data-request-close]').forEach(button =>
+        button.addEventListener('click', () => closeCtipRequest(button.dataset.requestClose)));
+}
+
 async function createRequest() {
-    const { data: { user } } = await _supabase.auth.getUser();
-    if (!user) return alert('Войди в аккаунт!');
-    if (!hasRole('artist')) return alert('Создавать рефы могут только артисты и администраторы.');
-    const title = document.getElementById('req-title')?.value?.trim();
-    const bpmValue = document.getElementById('req-bpm')?.value;
-    const style = document.getElementById('req-style')?.value?.trim();
-    const desc = document.getElementById('req-desc')?.value?.trim();
-    const bpm = bpmValue ? Number.parseInt(bpmValue, 10) : null;
-    if (!title) return alert('Введите название рефа!');
-    if (bpmValue && (!Number.isInteger(bpm) || bpm < 1 || bpm > 400)) return alert('Проверь BPM.');
+    const form = document.getElementById('create-request-form');
+    if (!form || !form.reportValidity()) return;
+    const button = form.querySelector('button[type="submit"]');
+    const payload = Object.fromEntries(new FormData(form).entries());
+    if (button) { button.disabled = true; button.textContent = 'PUBLISHING…'; }
     try {
-        const { error } = await _supabase.from('requests').insert([{ user_id: user.id, title, bpm, style: style || null, description: desc || null }]);
-        if (error) throw error;
-        ['req-title','req-bpm','req-style','req-desc'].forEach(id => { const field = document.getElementById(id); if (field) field.value = ''; });
-        alert('Реф успешно создан!'); await fetchRequests();
-    } catch (err) { console.error(err); alert('Ошибка: ' + err.message); }
+        await requestsApi('', { method: 'POST', body: JSON.stringify(payload) });
+        form.reset();
+        alert('Your CTIP Request is now live.');
+        await fetchRequests();
+    } catch (error) {
+        alert(error.message);
+    } finally {
+        if (button) { button.disabled = false; button.textContent = 'PUBLISH REQUEST'; }
+    }
 }
-async function openRequestDetails(reqId) {
-    currentRequestId = reqId; showPage('request-detail');
-    const container = document.getElementById('submissions-list');
-    if (!container) return;
-    container.innerHTML = '<p>LOADING BEATS...</p>';
-    const { data: subs, error } = await _supabase.from('request_submissions').select('*, profiles(username)').eq('request_id', reqId);
-    if (error) { console.error(error); container.textContent = 'Не удалось загрузить отклики.'; return; }
-    const esc = window.escapeHtml;
-    container.innerHTML = (subs || []).map(sub => {
-        const audioUrl = window.safeMediaUrl(sub.track_url);
-        return `<article class="track-card"><small>BEAT BY: ${esc(sub.profiles?.username || 'ANON')}</small>${audioUrl ? `<audio src="${esc(audioUrl)}" controls preload="none"></audio>` : '<p>Audio unavailable.</p>'}</article>`;
-    }).join('') || '<p>Пока никто не откликнулся. Будь первым!</p>';
-}
-async function submitBeat() {
-    const { data: { user } } = await _supabase.auth.getUser();
-    if (!user) return alert('Войди в аккаунт!');
-    if (!hasRole('beatmaker')) return alert('Отправлять биты могут только битмейкеры и администраторы.');
-    const fileInput = document.getElementById('sub-file');
-    const file = fileInput?.files?.[0];
-    if (!file || !currentRequestId) return alert('Выбери аудиофайл!');
-    if (!file.type.startsWith('audio/')) return alert('Можно загружать только аудиофайлы.');
-    if (file.size > 25 * 1024 * 1024) return alert('Максимальный размер файла — 25 MB.');
-    const btn = document.getElementById('sub-btn');
-    if (btn) { btn.disabled = true; btn.textContent = 'UPLOADING...'; }
-    const fileName = `${user.id}/response_${Date.now()}_${window.safeFileName(file.name)}`;
+
+async function openRequestDetails(requestId) {
+    activeRequestId = requestId;
+    const page = document.getElementById('request-detail');
+    const title = document.getElementById('request-title-detail');
+    const info = document.getElementById('request-detail-info');
+    const submissions = document.getElementById('submissions-list');
+    const actions = document.getElementById('request-detail-actions');
+    if (!page || !title || !submissions) return;
+    showPage('request-detail');
+    title.textContent = 'LOADING REQUEST…';
+    info.textContent = '';
+    actions.innerHTML = '';
+    submissions.innerHTML = '<p class="empty-state">LOADING…</p>';
     try {
-        const { error: uploadError } = await _supabase.storage.from('tracks').upload(fileName, file, { contentType: file.type, upsert: false });
-        if (uploadError) throw uploadError;
-        const { data: urlData } = _supabase.storage.from('tracks').getPublicUrl(fileName);
-        const { error: submissionError } = await _supabase.from('request_submissions').insert([{ request_id: currentRequestId, user_id: user.id, track_url: urlData.publicUrl }]);
-        if (submissionError) { await _supabase.storage.from('tracks').remove([fileName]); throw submissionError; }
-        const { error: postError } = await _supabase.from('posts').insert([{ user_id: user.id, title: 'Response to Ref #' + String(currentRequestId).slice(0,5), track_url: urlData.publicUrl, genre: 'REF_RESPONSE' }]);
-        if (postError) console.warn('Submission saved, but feed post failed:', postError);
-        if (fileInput) fileInput.value = '';
-        closeModal('upload-sub');
-        alert(postError ? 'Отклик отправлен. Не удалось добавить его в общую ленту.' : 'Бит успешно отправлен!');
-        await openRequestDetails(currentRequestId);
-    } catch (err) { console.error(err); alert(err.message || 'Не удалось отправить бит.'); }
-    finally { if (btn) { btn.disabled = false; btn.textContent = 'ОТПРАВИТЬ'; } }
+        const request = await requestsApi('/' + encodeURIComponent(requestId));
+        title.textContent = request.title;
+        info.innerHTML = '<p>' + requestEscape(request.description) + '</p>' +
+            '<div class="request-meta"><span>BY ' + requestEscape(requestAuthorLabel(request)) +
+            '</span><span>' + requestEscape(request.genre || 'Any genre') +
+            ' · ' + requestEscape(request.bpm_range || 'Any BPM') + '</span></div>' +
+            (request.mood ? '<p>MOOD: ' + requestEscape(request.mood) + '</p>' : '') +
+            (request.budget_note ? '<p>BUDGET: ' + requestEscape(request.budget_note) + '</p>' : '') +
+            (request.reference_url ? '<a class="request-reference" href="' + requestEscape(request.reference_url) +
+            '" target="_blank" rel="noopener noreferrer">OPEN REFERENCE ↗</a>' : '');
+        if (myRequestIds.has(request.id)) {
+            actions.innerHTML = request.status === 'open'
+                ? '<button class="btn btn-outline" id="request-detail-close" type="button">CLOSE REQUEST</button>' : '';
+            document.getElementById('request-detail-close')?.addEventListener('click', () => closeCtipRequest(request.id));
+            const rows = await requestsApi('/' + encodeURIComponent(request.id) + '/submissions');
+            submissions.innerHTML = rows.length ? rows.map(row => {
+                const preview = row.beat?.preview_path
+                    ? '<audio controls preload="none" src="' + requestEscape(CTIP_REQUESTS_ORIGIN + row.beat.preview_path) + '"></audio>'
+                    : '';
+                return '<article class="track-card"><small>BEAT BY: ' + requestEscape(row.beatmaker?.name || 'CTIP Beatmaker') +
+                    '</small><h3>' + requestEscape(row.beat?.title || 'Untitled') + '</h3>' +
+                    '<p class="form-hint">' + requestEscape(row.beat?.genre || '') +
+                    (row.beat?.bpm ? ' · ' + requestEscape(row.beat.bpm) + ' BPM' : '') + '</p>' +
+                    (row.message ? '<p>' + requestEscape(row.message) + '</p>' : '') + preview + '</article>';
+            }).join('') : '<p class="empty-state">NO BEATS SUBMITTED YET.</p>';
+        } else if (request.status === 'open') {
+            actions.innerHTML = '<button class="btn btn-fill" id="request-submit-open" type="button">SUBMIT A CTIP STORE BEAT</button>';
+            document.getElementById('request-submit-open')?.addEventListener('click', () => openRequestSubmit(request.id));
+            submissions.innerHTML = '<p class="empty-state">Submissions are visible only to the request owner.</p>';
+        } else {
+            submissions.innerHTML = '<p class="empty-state">THIS REQUEST IS CLOSED.</p>';
+        }
+    } catch (error) {
+        title.textContent = 'REQUEST UNAVAILABLE';
+        submissions.innerHTML = '<p class="empty-state">' + requestEscape(error.message) + '</p>';
+    }
 }
-window.createRequest = createRequest;
+
+async function openRequestSubmit(requestId) {
+    const modal = document.getElementById('request-submit-modal');
+    const select = document.getElementById('request-beat-select');
+    const message = document.getElementById('request-submit-message');
+    const status = document.getElementById('request-submit-status');
+    if (!modal || !select) return;
+    status.textContent = 'Loading your available CTIP Store beats…';
+    select.innerHTML = '';
+    message.value = '';
+    modal.style.display = 'flex';
+    try {
+        const beats = await requestsApi('/my-beats');
+        select.innerHTML = beats.map(beat =>
+            '<option value="' + requestEscape(beat.id) + '">' +
+            requestEscape(beat.title) + ' · ' + requestEscape(beat.genre || 'Various') +
+            (beat.bpm ? ' · ' + requestEscape(beat.bpm) + ' BPM' : '') + '</option>'
+        ).join('');
+        status.textContent = beats.length
+            ? 'Choose one of your published, available beats.'
+            : 'No available beats. Publish a beat in CTIP Store first.';
+        select.disabled = !beats.length;
+        document.getElementById('request-submit-confirm').disabled = !beats.length;
+        document.getElementById('request-submit-confirm').onclick = () => submitRequestBeat(requestId);
+    } catch (error) {
+        status.textContent = error.message;
+        select.disabled = true;
+        document.getElementById('request-submit-confirm').disabled = true;
+    }
+}
+
+async function submitRequestBeat(requestId) {
+    const button = document.getElementById('request-submit-confirm');
+    const beatId = document.getElementById('request-beat-select')?.value;
+    const message = document.getElementById('request-submit-message')?.value?.trim() || '';
+    if (!beatId) return;
+    button.disabled = true;
+    button.textContent = 'SUBMITTING…';
+    try {
+        await requestsApi('/' + encodeURIComponent(requestId) + '/submissions', {
+            method: 'POST', body: JSON.stringify({ beat_id: beatId, message })
+        });
+        closeRequestSubmit();
+        alert('Beat submitted successfully.');
+        await openRequestDetails(requestId);
+    } catch (error) {
+        alert(error.message);
+    } finally {
+        button.disabled = false;
+        button.textContent = 'SUBMIT BEAT';
+    }
+}
+
+function closeRequestSubmit() {
+    const modal = document.getElementById('request-submit-modal');
+    if (modal) modal.style.display = 'none';
+}
+
+async function closeCtipRequest(requestId) {
+    if (!confirm('Close this request? New submissions will no longer be accepted.')) return;
+    try {
+        await requestsApi('/' + encodeURIComponent(requestId) + '/close', { method: 'POST' });
+        await fetchRequests();
+        if (document.getElementById('request-detail')?.classList.contains('active')) {
+            await openRequestDetails(requestId);
+        }
+    } catch (error) {
+        alert(error.message);
+    }
+}
+
 window.fetchRequests = fetchRequests;
+window.createRequest = createRequest;
 window.openRequestDetails = openRequestDetails;
-window.submitBeat = submitBeat;
-window.prepareUpload = id => { currentRequestId = id; openModal('upload-sub'); };
+window.closeRequestSubmit = closeRequestSubmit;
