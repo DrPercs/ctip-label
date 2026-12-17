@@ -115,10 +115,18 @@ async function updateProfile() {
             if (uploadError) throw uploadError;
             avatarUrl = _supabase.storage.from('avatars').getPublicUrl(fileName).data.publicUrl;
         }
-        const updates = { id: user.id, username, updated_at: new Date().toISOString() };
+        const updates = { username, updated_at: new Date().toISOString() };
         if (avatarUrl) updates.avatar_url = avatarUrl;
-        const { error: profileError } = await _supabase.from('profiles').upsert(updates, { onConflict: 'id' });
+        const { data: updatedProfile, error: profileError } = await _supabase
+            .from('profiles')
+            .update(updates)
+            .eq('id', user.id)
+            .select('id')
+            .maybeSingle();
         if (profileError) throw profileError;
+        if (!updatedProfile) {
+            throw new Error('Your CTIP profile could not be found. Please contact CTIP support.');
+        }
         document.getElementById('new-password').value = '';
         alert('Данные обновлены!');
         await checkUser();
