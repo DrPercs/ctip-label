@@ -30,10 +30,19 @@ The Website calls the CTIP backend at `https://ctip-bot.onrender.com/api/account
 
 **Important:** backend support and migrations `017_ctip_unified_identity.sql` and `019_ctip_account_link_rate_limit.sql` are prepared in `DrPercs/ctip-bot`, but neither migration has been executed. The linking panel is visible, but code generation will return a temporary-unavailable message until both migrations are reviewed, approved and applied in that order. Existing data is not automatically merged or rewritten. Once linked, the Website profile displays the CTIP ID, roles, member number and bio from the existing Telegram identity.
 
+## Canonical domain
+
+The canonical public Website address is **https://ctip.site**. Keep the existing hosting URL available as a fallback during the transition. Before changing the production frontend origin, attach `ctip.site` to the current hosting provider, wait for DNS verification, and confirm HTTPS is active. Then update the CTIP backend Render environment:
+
+- `WEBSITE_ORIGIN=https://ctip.site`
+- `WEBSITE_ALLOWED_ORIGINS=https://www.ctip.site,https://ctip-label.vercel.app` (include only hostnames that are actually configured)
+
+The backend uses exact-match origin checks for account linking, Requests and Store actions. Do not remove the old hosting origin until sign-in, account-link status, Requests and Store have been smoke-tested on the new domain.
+
 ## Deployment and configuration
 
 - Frontend repository: `DrPercs/ctip-label`
-- Production website origin: `https://ctip-label.vercel.app`
+- Canonical production website origin: `https://ctip.site` (DNS/hosting activation pending)
 - Supabase project is shared with the CTIP bot.
 - The backend CORS allowlist must match the exact production Website origin.
 
