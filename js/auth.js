@@ -115,7 +115,7 @@ async function updateProfile() {
             if (uploadError) throw uploadError;
             avatarUrl = _supabase.storage.from('avatars').getPublicUrl(fileName).data.publicUrl;
         }
-        const updates = { username, updated_at: new Date().toISOString() };
+        const updates = { username };
         if (avatarUrl) updates.avatar_url = avatarUrl;
         const { data: updatedProfile, error: profileError } = await _supabase
             .from('profiles')
