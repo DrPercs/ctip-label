@@ -34,6 +34,7 @@ async function loadCtipLinkStatus() {
         if (codeArea) codeArea.hidden = true;
         if (profileArea) profileArea.hidden = true;
         if (refreshButton) refreshButton.hidden = true;
+        if (passportPanel) passportPanel.hidden = true;
         return;
     }
     if (button) button.disabled = true;
