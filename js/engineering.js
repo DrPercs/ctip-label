@@ -54,8 +54,24 @@ async function engineeringAction(id,action,body){
  await engineeringApi('/orders/'+encodeURIComponent(id)+'/'+action,{method:'POST',body:body?JSON.stringify(body):undefined});
  await openEngineeringOrderDetails(id);
 }
-async function engineeringDownload(id,kind){
- const data=await engineeringApi('/orders/'+encodeURIComponent(id)+'/files/'+kind,{method:'GET'});
+async function engineeringDownloadFile(id,kind,filename){
+ const button=document.getElementById(kind==='source'?'eng-source-btn':'eng-delivery-download-btn');
+ const original=button?.textContent;
+ if(button){button.disabled=true;button.textContent='DOWNLOADING…';}
+ try{
+  const {data:{session}}=await _supabase.auth.getSession();
+  if(!session?.access_token)throw Error('Sign in to your Website account to download this file.');
+  const response=await fetch(CTIP_ENGINEERING_API+'/orders/'+encodeURIComponent(id)+'/files/'+kind,{headers:{Authorization:'Bearer '+session.access_token},cache:'no-store',credentials:'omit'});
+  if(!response.ok){const raw=await response.text();let data=null;try{data=raw?JSON.parse(raw):null}catch(_){}throw Error(data?.message||data?.error||raw||'Could not download the Engineering file.');}
+  const blob=await response.blob();
+  if(!blob.size)throw Error('The downloaded file is empty.');
+  const url=URL.createObjectURL(blob);const link=document.createElement('a');
+  link.href=url;link.download=filename||('ctip-'+kind+'-'+id);link.style.display='none';
+  document.body.appendChild(link);link.click();link.remove();
+  window.setTimeout(()=>URL.revokeObjectURL(url),60000);
+  if(button)button.textContent='DOWNLOADED';
+ }catch(e){if(button)button.textContent=original||'DOWNLOAD FILE';throw e;}
+ finally{if(button)button.disabled=false;}
 }
 async function openEngineeringOrderDetails(id){
  try{
@@ -66,8 +82,8 @@ async function openEngineeringOrderDetails(id){
   if(isEngineer&&['accepted','in_progress'].includes(o.status)){actions.push('<button class="btn btn-outline" id="eng-start-btn">START / CONTINUE</button>','<label class="btn btn-outline">DELIVER FILE <input id="eng-delivery-file" type="file" accept="audio/*,.wav,.mp3,.flac" hidden></label>');}
   if(!isEngineer&&o.status==='pending'&&o.proposed_price!=null)actions.push('<button class="btn btn-fill" id="eng-pay-btn">PAY & ACCEPT QUOTE</button>');
   if(!isEngineer&&o.status==='review')actions.push('<button class="btn btn-fill" id="eng-approve-btn">APPROVE DELIVERY</button>');
-  if(isEngineer&&o.source_file_name)actions.push('<button class="btn btn-outline" id="eng-source-btn">SEND SOURCE TO BOT CHAT</button>');
-  if(!isEngineer&&o.delivery_file_name)actions.push('<button class="btn btn-outline" id="eng-delivery-download-btn">SEND DELIVERY TO BOT CHAT</button>');
+  if(isEngineer&&o.source_file_name)actions.push('<button class="btn btn-outline" id="eng-source-btn">DOWNLOAD SOURCE FILE</button>','<button class="btn btn-outline" id="eng-source-telegram-btn">SEND SOURCE TO TELEGRAM</button>');
+  if(!isEngineer&&o.delivery_file_name)actions.push('<button class="btn btn-outline" id="eng-delivery-download-btn">DOWNLOAD DELIVERY FILE</button>','<button class="btn btn-outline" id="eng-delivery-telegram-btn">SEND DELIVERY TO TELEGRAM</button>');
   const details='<section class="track-card"><div class="request-meta"><small>ORDER '+engineeringEsc(o.id)+'</small><small>'+engineeringEsc(o.status.toUpperCase())+'</small></div><h2>'+engineeringEsc(o.service_type.replaceAll('_',' ').toUpperCase())+'</h2><p>'+engineeringEsc(o.brief)+'</p><p class="form-hint">Quote: '+(o.proposed_price!=null?'$'+engineeringEsc(o.proposed_price)+' '+engineeringEsc(o.currency||'USD'):'Not set')+'</p><p class="form-hint">Reference: '+engineeringEsc(o.reference_url||'Not provided')+'</p><p class="form-hint">Source: '+engineeringEsc(o.source_file_name||'Not attached')+'</p><p class="form-hint">Delivery: '+engineeringEsc(o.delivery_file_name||'Not delivered')+'</p><div class="track-actions">'+actions.join('')+'</div><button class="btn btn-outline" id="eng-back-btn">BACK TO ENGINEERING</button></section>';
   const page=document.getElementById('engineering-orders-container');page.innerHTML=details;
   document.getElementById('eng-quote-btn')?.addEventListener('click',()=>{const price=prompt('Enter your quote in USD:');if(price)engineeringAction(id,'quote',{price}).catch(e=>alert(e.message));});
@@ -76,19 +92,21 @@ async function openEngineeringOrderDetails(id){
   document.getElementById('eng-pay-btn')?.addEventListener('click',()=>engineeringAction(id,'pay').then(()=>alert('Quote paid from CTIP Balance.')).catch(e=>alert(e.message)));
   document.getElementById('eng-approve-btn')?.addEventListener('click',()=>engineeringAction(id,'approve').then(()=>alert('Delivery approved and escrow released.')).catch(e=>alert(e.message)));
   document.getElementById('eng-delivery-file')?.addEventListener('change',async e=>{const file=e.target.files[0];if(!file)return;const fd=new FormData();fd.append('file',file);try{await engineeringApi('/orders/'+encodeURIComponent(id)+'/delivery',{method:'POST',body:fd});alert('Delivery sent for review.');await openEngineeringOrderDetails(id);}catch(x){alert(x.message);}});
-  document.getElementById('eng-source-btn')?.addEventListener('click',()=>engineeringDownloadBlob(id,'source').catch(e=>alert(e.message)));
-  document.getElementById('eng-delivery-download-btn')?.addEventListener('click',()=>engineeringDownloadBlob(id,'delivery').catch(e=>alert(e.message)));
+  document.getElementById('eng-source-btn')?.addEventListener('click',()=>engineeringDownloadFile(id,'source',o.source_file_name).catch(e=>alert(e.message)));
+  document.getElementById('eng-delivery-download-btn')?.addEventListener('click',()=>engineeringDownloadFile(id,'delivery',o.delivery_file_name).catch(e=>alert(e.message)));
+  document.getElementById('eng-source-telegram-btn')?.addEventListener('click',()=>engineeringSendToTelegram(id,'source').catch(e=>alert(e.message)));
+  document.getElementById('eng-delivery-telegram-btn')?.addEventListener('click',()=>engineeringSendToTelegram(id,'delivery').catch(e=>alert(e.message)));
   document.getElementById('eng-back-btn')?.addEventListener('click',loadEngineering);
  }catch(e){alert(e.message);}
 }
-async function engineeringDownloadBlob(id,kind){
- const button=document.getElementById(kind==='source'?'eng-source-btn':'eng-delivery-download-btn');
+async function engineeringSendToTelegram(id,kind){
+ const button=document.getElementById(kind==='source'?'eng-source-telegram-btn':'eng-delivery-telegram-btn');
  if(button){button.disabled=true;button.textContent='SENDING TO TELEGRAM…';}
  try{
   await engineeringApi('/orders/'+encodeURIComponent(id)+'/files/'+kind+'/send',{method:'POST'});
   if(button)button.textContent='SENT TO TELEGRAM';
   const link=document.createElement('a');link.href='https://t.me/CTIPtm_bot';link.target='_blank';link.rel='noopener noreferrer';link.textContent='OPEN @CTIPtm_bot TO GET YOUR FILE';link.className='form-hint';link.style.display='inline-block';link.style.marginTop='10px';
   button?.insertAdjacentElement('afterend',link);
- }catch(e){if(button){button.disabled=false;button.textContent=kind==='source'?'SEND SOURCE TO BOT CHAT':'SEND DELIVERY TO BOT CHAT';}throw e;}
+ }catch(e){if(button){button.disabled=false;button.textContent=kind==='source'?'SEND SOURCE TO TELEGRAM':'SEND DELIVERY TO TELEGRAM';}throw e;}
 }
 window.loadEngineering=loadEngineering;window.closeEngineeringOrder=closeEngineeringOrder;
