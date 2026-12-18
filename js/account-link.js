@@ -28,6 +28,7 @@ async function loadCtipLinkStatus() {
     const profileArea = document.getElementById('ctip-link-profile');
     const refreshButton = document.getElementById('ctip-link-refresh');
     const passportPanel = document.getElementById('ctip-passport-edit-panel');
+    const portfolioPanel = document.getElementById('ctip-portfolio-panel');
     if (!window.currentUser) {
         setAccountLinkMessage('Sign in to connect your existing Telegram CTIP account.');
         if (button) { button.hidden = false; button.disabled = true; }
@@ -35,6 +36,7 @@ async function loadCtipLinkStatus() {
         if (profileArea) profileArea.hidden = true;
         if (refreshButton) refreshButton.hidden = true;
         if (passportPanel) passportPanel.hidden = true;
+        if (portfolioPanel) portfolioPanel.hidden = true;
         return;
     }
     if (button) button.disabled = true;
@@ -56,6 +58,7 @@ async function loadCtipLinkStatus() {
             if (codeArea) codeArea.hidden = true;
             if (refreshButton) refreshButton.hidden = true;
             if (passportPanel) passportPanel.hidden = !status.ctip_id;
+            if (portfolioPanel) portfolioPanel.hidden = !status.ctip_id;
             if (status.ctip_id) {
                 const name = document.getElementById('ctip-passport-name');
                 const bio = document.getElementById('ctip-passport-bio');
@@ -63,11 +66,13 @@ async function loadCtipLinkStatus() {
                 if (name) name.value = status.ctip_name || '';
                 if (bio) bio.value = status.ctip_bio || '';
                 if (show) show.checked = status.show_telegram !== false;
+                await loadCtipPortfolio();
             }
         } else {
             setAccountLinkMessage('Your Website account is not connected to Telegram yet. Generate a one-time code to link them.');
             if (profileArea) profileArea.hidden = true;
             if (passportPanel) passportPanel.hidden = true;
+            if (portfolioPanel) portfolioPanel.hidden = true;
             if (button) { button.hidden = false; button.disabled = false; }
             if (refreshButton) refreshButton.hidden = false;
         }
@@ -75,6 +80,7 @@ async function loadCtipLinkStatus() {
         setAccountLinkMessage(error.message || 'Could not check the CTIP account connection.');
         if (profileArea) profileArea.hidden = true;
         if (passportPanel) passportPanel.hidden = true;
+        if (portfolioPanel) portfolioPanel.hidden = true;
         if (button) { button.hidden = false; button.disabled = false; }
         if (refreshButton) refreshButton.hidden = false;
     }
@@ -97,6 +103,90 @@ async function generateCtipLinkCode() {
         setAccountLinkMessage(error.message || 'Could not generate a link code.');
     } finally {
         if (button) { button.disabled = false; button.textContent = 'GENERATE NEW CODE'; }
+    }
+}
+
+function escapePortfolioHtml(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[char]);
+}
+
+async function loadCtipPortfolio() {
+    const panel = document.getElementById('ctip-portfolio-panel');
+    const list = document.getElementById('ctip-portfolio-list');
+    const status = document.getElementById('ctip-portfolio-status');
+    if (!panel || !list) return;
+    panel.hidden = false;
+    list.textContent = 'Loading portfolio…';
+    try {
+        const items = await accountLinkRequest('/portfolio');
+        list.innerHTML = items.length ? items.map(item => {
+            const next = item.visibility === 'public' ? 'private' : 'public';
+            return '<article class="portfolio-item" style="border:1px solid #333;padding:14px;margin:12px 0">' +
+                '<strong>' + escapePortfolioHtml(item.title) + '</strong>' +
+                '<p class="form-hint">' + escapePortfolioHtml(item.item_type.toUpperCase()) + ' · ' + escapePortfolioHtml(item.visibility.toUpperCase()) + '</p>' +
+                (item.description ? '<p>' + escapePortfolioHtml(item.description) + '</p>' : '') +
+                '<a href="' + escapePortfolioHtml(item.url) + '" target="_blank" rel="noopener noreferrer">OPEN WORK ↗</a>' +
+                '<div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap">' +
+                '<button class="btn btn-outline" type="button" data-portfolio-visibility="' + escapePortfolioHtml(item.id) + '" data-next="' + next + '">' +
+                (next === 'private' ? 'MAKE PRIVATE' : 'MAKE PUBLIC') + '</button>' +
+                '<button class="btn btn-outline" type="button" data-portfolio-delete="' + escapePortfolioHtml(item.id) + '">REMOVE</button>' +
+                '</div></article>';
+        }).join('') : '<p class="form-hint">Your portfolio is empty. Add your first work above.</p>';
+        const addButton = document.getElementById('ctip-portfolio-add');
+        if (addButton) addButton.disabled = items.length >= 50;
+        list.querySelectorAll('[data-portfolio-visibility]').forEach(button => {
+            button.addEventListener('click', async () => {
+                button.disabled = true;
+                try {
+                    await accountLinkRequest('/portfolio/' + encodeURIComponent(button.dataset.portfolioVisibility), 'PATCH', { visibility: button.dataset.next });
+                    await loadCtipPortfolio();
+                } catch (error) {
+                    button.disabled = false;
+                    if (status) status.textContent = error.message || 'Could not update item visibility.';
+                }
+            });
+        });
+        list.querySelectorAll('[data-portfolio-delete]').forEach(button => {
+            button.addEventListener('click', async () => {
+                if (!confirm('Remove this portfolio item?')) return;
+                button.disabled = true;
+                try {
+                    await accountLinkRequest('/portfolio/' + encodeURIComponent(button.dataset.portfolioDelete), 'DELETE');
+                    await loadCtipPortfolio();
+                } catch (error) {
+                    button.disabled = false;
+                    if (status) status.textContent = error.message || 'Could not remove portfolio item.';
+                }
+            });
+        });
+    } catch (error) {
+        list.textContent = error.message || 'Could not load your portfolio.';
+    }
+}
+
+async function addCtipPortfolioItem(event) {
+    event.preventDefault();
+    const button = document.getElementById('ctip-portfolio-add');
+    const status = document.getElementById('ctip-portfolio-status');
+    const payload = {
+        title: document.getElementById('ctip-portfolio-title')?.value?.trim() || '',
+        item_type: document.getElementById('ctip-portfolio-type')?.value || '',
+        url: document.getElementById('ctip-portfolio-url')?.value?.trim() || '',
+        description: document.getElementById('ctip-portfolio-description')?.value || ''
+    };
+    if (button) { button.disabled = true; button.textContent = 'ADDING…'; }
+    if (status) status.textContent = '';
+    try {
+        await accountLinkRequest('/portfolio', 'POST', payload);
+        document.getElementById('ctip-portfolio-form')?.reset();
+        if (status) status.textContent = 'Portfolio item added.';
+        await loadCtipPortfolio();
+    } catch (error) {
+        if (status) status.textContent = error.message || 'Could not add portfolio item.';
+    } finally {
+        if (button) { button.disabled = false; button.textContent = 'ADD PORTFOLIO ITEM'; }
     }
 }
 
@@ -126,6 +216,8 @@ async function saveCtipPassport() {
         if (button) { button.disabled = false; button.textContent = 'SAVE PASSPORT'; }
     }
 }
+
+document.getElementById('ctip-portfolio-form')?.addEventListener('submit', addCtipPortfolioItem);
 
 window.loadCtipLinkStatus = loadCtipLinkStatus;
 window.generateCtipLinkCode = generateCtipLinkCode;
