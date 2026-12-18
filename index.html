@@ -118,6 +118,24 @@
             <div id="ctip-portfolio-list"></div>
         </section>
 
+        <section class="publish-panel" id="ctip-collaborations-panel" aria-labelledby="ctip-collaborations-heading" hidden>
+            <h3 id="ctip-collaborations-heading">CTIP COLLABORATIONS</h3>
+            <p class="form-hint">Invite another CTIP member to confirm a shared project. Confirmed collaborations appear on both public Passports.</p>
+            <form id="ctip-collaboration-form">
+                <label for="ctip-collaboration-partner">Partner CTIP ID</label>
+                <input type="text" id="ctip-collaboration-partner" minlength="9" maxlength="29" required placeholder="CTIP-XXXXXXXX">
+                <label for="ctip-collaboration-title">Project title</label>
+                <input type="text" id="ctip-collaboration-title" minlength="2" maxlength="120" required placeholder="New single / visual project">
+                <label for="ctip-collaboration-description">Description</label>
+                <textarea id="ctip-collaboration-description" maxlength="500" rows="3" placeholder="What are you creating together?"></textarea>
+                <label for="ctip-collaboration-url">Project link (optional)</label>
+                <input type="url" id="ctip-collaboration-url" maxlength="1000" placeholder="https://…">
+                <button class="btn btn-fill" id="ctip-collaboration-send" type="submit">SEND INVITATION</button>
+            </form>
+            <p class="form-hint" id="ctip-collaboration-status" aria-live="polite"></p>
+            <div id="ctip-collaboration-list"></div>
+        </section>
+
         <section class="publish-panel" aria-labelledby="publish-heading">
             <h3 id="publish-heading">PUBLISH A RELEASE</h3>
             <label for="post-title">Track title</label>
