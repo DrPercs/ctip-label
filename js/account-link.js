@@ -6,13 +6,14 @@ function setAccountLinkMessage(message) {
     if (status) status.textContent = message;
 }
 
-async function accountLinkRequest(path, method = 'GET') {
+async function accountLinkRequest(path, method = 'GET', body = null) {
     const { data: { session }, error } = await _supabase.auth.getSession();
     if (error) throw error;
     if (!session?.access_token) throw new Error('Sign in to your CTIP website account first.');
     const response = await fetch(CTIP_ACCOUNT_API + path, {
         method,
-        headers: { Authorization: 'Bearer ' + session.access_token },
+        headers: { Authorization: 'Bearer ' + session.access_token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        body: body ? JSON.stringify(body) : undefined,
         cache: 'no-store'
     });
     let payload = {};
@@ -26,6 +27,7 @@ async function loadCtipLinkStatus() {
     const codeArea = document.getElementById('ctip-link-code-area');
     const profileArea = document.getElementById('ctip-link-profile');
     const refreshButton = document.getElementById('ctip-link-refresh');
+    const passportPanel = document.getElementById('ctip-passport-edit-panel');
     if (!window.currentUser) {
         setAccountLinkMessage('Sign in to connect your existing Telegram CTIP account.');
         if (button) { button.hidden = false; button.disabled = true; }
@@ -52,15 +54,26 @@ async function loadCtipLinkStatus() {
             if (button) button.hidden = true;
             if (codeArea) codeArea.hidden = true;
             if (refreshButton) refreshButton.hidden = true;
+            if (passportPanel) passportPanel.hidden = !status.ctip_id;
+            if (status.ctip_id) {
+                const name = document.getElementById('ctip-passport-name');
+                const bio = document.getElementById('ctip-passport-bio');
+                const show = document.getElementById('ctip-passport-show-telegram');
+                if (name) name.value = status.ctip_name || '';
+                if (bio) bio.value = status.ctip_bio || '';
+                if (show) show.checked = status.show_telegram !== false;
+            }
         } else {
             setAccountLinkMessage('Your Website account is not connected to Telegram yet. Generate a one-time code to link them.');
             if (profileArea) profileArea.hidden = true;
+            if (passportPanel) passportPanel.hidden = true;
             if (button) { button.hidden = false; button.disabled = false; }
             if (refreshButton) refreshButton.hidden = false;
         }
     } catch (error) {
         setAccountLinkMessage(error.message || 'Could not check the CTIP account connection.');
         if (profileArea) profileArea.hidden = true;
+        if (passportPanel) passportPanel.hidden = true;
         if (button) { button.hidden = false; button.disabled = false; }
         if (refreshButton) refreshButton.hidden = false;
     }
@@ -83,6 +96,33 @@ async function generateCtipLinkCode() {
         setAccountLinkMessage(error.message || 'Could not generate a link code.');
     } finally {
         if (button) { button.disabled = false; button.textContent = 'GENERATE NEW CODE'; }
+    }
+}
+
+async function saveCtipPassport() {
+    const button = document.getElementById('ctip-passport-save');
+    const status = document.getElementById('ctip-passport-save-status');
+    const public_name = document.getElementById('ctip-passport-name')?.value?.trim() || '';
+    const bio = document.getElementById('ctip-passport-bio')?.value || '';
+    const show_telegram = !!document.getElementById('ctip-passport-show-telegram')?.checked;
+    if (public_name.length < 2 || public_name.length > 40) {
+        if (status) status.textContent = 'Public name must be 2–40 characters.';
+        return;
+    }
+    if (bio.length > 500) {
+        if (status) status.textContent = 'Bio must be 500 characters or fewer.';
+        return;
+    }
+    if (button) { button.disabled = true; button.textContent = 'SAVING…'; }
+    if (status) status.textContent = '';
+    try {
+        await accountLinkRequest('/passport', 'POST', { public_name, bio, show_telegram });
+        if (status) status.textContent = 'CTIP Passport updated successfully.';
+        await loadCtipLinkStatus();
+    } catch (error) {
+        if (status) status.textContent = error.message || 'Could not update CTIP Passport.';
+    } finally {
+        if (button) { button.disabled = false; button.textContent = 'SAVE PASSPORT'; }
     }
 }
 
