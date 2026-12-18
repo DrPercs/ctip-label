@@ -28,11 +28,13 @@ async function loadCtipNetwork() {
     if (!form || !results || !status) return;
 
     let followingIds = new Set();
+    let recommendedIds = new Set();
     let socialReady = false;
     async function refreshSocial() {
         try {
             const data = await ctipSocialRequest('/overview');
             followingIds = new Set((data.following_ids || []).map(id => String(id).toUpperCase()));
+            recommendedIds = new Set((data.recommendations || []).map(member => String(member.public_id || '').toUpperCase()));
             socialReady = true;
             status.textContent = data.followers_count + ' followers · Following ' + data.following_count + ' members.';
         } catch (error) {
@@ -54,6 +56,7 @@ async function loadCtipNetwork() {
             if (!response.ok) throw new Error(members.message || 'Could not load CTIP Network.');
             const esc = window.escapeHtml;
             if (!Array.isArray(members)) throw new Error('Unexpected Network response.');
+            if (!params.get('q') && !params.get('role')) members.sort((a, b) => Number(recommendedIds.has(String(b.public_id || '').toUpperCase())) - Number(recommendedIds.has(String(a.public_id || '').toUpperCase())));
             results.innerHTML = members.map(member => {
                 const name = esc(member.name || 'CTIP Member');
                 const roles = esc((member.roles || []).join(' · ') || 'CTIP Member');
@@ -64,7 +67,8 @@ async function loadCtipNetwork() {
                 const follow = socialReady
                     ? '<button class="btn btn-outline" type="button" data-ctip-follow="' + publicId + '" data-following="' + following + '">' + (following ? 'FOLLOWING · UNFOLLOW' : 'FOLLOW') + '</button>'
                     : '';
-                return '<article class="track-card network-member-card">' +
+                const recommendation = recommendedIds.has(String(member.public_id || '').toUpperCase()) ? '<div class="track-author">RECOMMENDED</div>' : '';
+                return '<article class="track-card network-member-card">' + recommendation +
                     '<div class="track-author">CTIP MEMBER</div>' +
                     '<h3 class="track-title">' + name + '</h3>' +
                     '<div class="member-role">' + roles + '</div>' +
