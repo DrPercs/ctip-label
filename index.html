@@ -93,6 +93,31 @@
             <p class="form-hint" id="ctip-passport-save-status" aria-live="polite"></p>
         </section>
 
+        <section class="publish-panel" id="ctip-portfolio-panel" aria-labelledby="ctip-portfolio-heading" hidden>
+            <h3 id="ctip-portfolio-heading">MANAGE CTIP PORTFOLIO</h3>
+            <p class="form-hint">Public items appear on your CTIP Passport. Private items are visible only to you.</p>
+            <form id="ctip-portfolio-form">
+                <label for="ctip-portfolio-title">Work title</label>
+                <input type="text" id="ctip-portfolio-title" minlength="2" maxlength="100" required placeholder="Track / project name">
+                <label for="ctip-portfolio-type">Type</label>
+                <select id="ctip-portfolio-type">
+                    <option value="track">Track</option>
+                    <option value="beat">Beat</option>
+                    <option value="mix">Mix</option>
+                    <option value="master">Master</option>
+                    <option value="release">Release</option>
+                    <option value="other">Other</option>
+                </select>
+                <label for="ctip-portfolio-url">Public link</label>
+                <input type="url" id="ctip-portfolio-url" minlength="8" maxlength="1000" required placeholder="https://…">
+                <label for="ctip-portfolio-description">Description</label>
+                <textarea id="ctip-portfolio-description" maxlength="500" rows="3" placeholder="What was your contribution?"></textarea>
+                <button class="btn btn-fill" id="ctip-portfolio-add" type="submit">ADD PORTFOLIO ITEM</button>
+            </form>
+            <p class="form-hint" id="ctip-portfolio-status" aria-live="polite"></p>
+            <div id="ctip-portfolio-list"></div>
+        </section>
+
         <section class="publish-panel" aria-labelledby="publish-heading">
             <h3 id="publish-heading">PUBLISH A RELEASE</h3>
             <label for="post-title">Track title</label>
