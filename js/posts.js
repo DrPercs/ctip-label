@@ -5,7 +5,17 @@ async function fetchPosts() {
     container.innerHTML = '<p class="empty-state">LOADING RELEASES...</p>';
     const { data: posts, error } = await _supabase.from('posts').select('*, profiles(username)').order('created_at', { ascending: false });
     if (error) { console.error('Error fetching posts:', error); container.innerHTML = '<p class="empty-state">Could not load releases.</p>'; return; }
-    renderPosts(posts || [], container);
+    const profileIds = [...new Set((posts || []).map(post => post.user_id).filter(Boolean))].slice(0, 50);
+    let passportMap = {};
+    if (profileIds.length) {
+        try {
+            const response = await fetch('https://ctip-bot.onrender.com/api/ctip/passports/by-profiles?ids=' + encodeURIComponent(profileIds.join(',')), { cache: 'no-store' });
+            if (response.ok) passportMap = await response.json();
+        } catch (lookupError) {
+            console.warn('CTIP Passport author lookup unavailable:', lookupError);
+        }
+    }
+    renderPosts(posts || [], container, { passportMap });
 }
 
 async function fetchMyPosts() {
@@ -24,7 +34,11 @@ function renderPosts(posts, container, options = {}) {
     const media = window.safeMediaUrl;
     if (!posts.length) { container.innerHTML = '<p class="empty-state">ПОКА ТУТ ПУСТО...</p>'; return; }
     container.innerHTML = posts.map(post => {
-        const author = esc(post.profiles?.username || 'ANON');
+        const authorName = post.profiles?.username || 'ANON';
+        const passportId = options.passportMap?.[post.user_id];
+        const author = passportId
+            ? `<a class="ctip-feed-author-link" href="https://ctip-bot.onrender.com/id/${encodeURIComponent(passportId)}" target="_blank" rel="noopener noreferrer">${esc(authorName)}</a>`
+            : esc(authorName);
         const title = esc(post.title || 'UNTITLED');
         const date = post.created_at ? esc(new Date(post.created_at).toLocaleDateString()) : '';
         const audioUrl = media(post.track_url);
