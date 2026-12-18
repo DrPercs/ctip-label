@@ -29,6 +29,7 @@ async function loadCtipLinkStatus() {
     const refreshButton = document.getElementById('ctip-link-refresh');
     const passportPanel = document.getElementById('ctip-passport-edit-panel');
     const portfolioPanel = document.getElementById('ctip-portfolio-panel');
+    const collaborationsPanel = document.getElementById('ctip-collaborations-panel');
     if (!window.currentUser) {
         setAccountLinkMessage('Sign in to connect your existing Telegram CTIP account.');
         if (button) { button.hidden = false; button.disabled = true; }
@@ -37,6 +38,7 @@ async function loadCtipLinkStatus() {
         if (refreshButton) refreshButton.hidden = true;
         if (passportPanel) passportPanel.hidden = true;
         if (portfolioPanel) portfolioPanel.hidden = true;
+        if (collaborationsPanel) collaborationsPanel.hidden = true;
         return;
     }
     if (button) button.disabled = true;
@@ -59,6 +61,7 @@ async function loadCtipLinkStatus() {
             if (refreshButton) refreshButton.hidden = true;
             if (passportPanel) passportPanel.hidden = !status.ctip_id;
             if (portfolioPanel) portfolioPanel.hidden = !status.ctip_id;
+            if (collaborationsPanel) collaborationsPanel.hidden = !status.ctip_id;
             if (status.ctip_id) {
                 const name = document.getElementById('ctip-passport-name');
                 const bio = document.getElementById('ctip-passport-bio');
@@ -67,12 +70,14 @@ async function loadCtipLinkStatus() {
                 if (bio) bio.value = status.ctip_bio || '';
                 if (show) show.checked = status.show_telegram !== false;
                 await loadCtipPortfolio();
+                await loadCtipCollaborations();
             }
         } else {
             setAccountLinkMessage('Your Website account is not connected to Telegram yet. Generate a one-time code to link them.');
             if (profileArea) profileArea.hidden = true;
             if (passportPanel) passportPanel.hidden = true;
             if (portfolioPanel) portfolioPanel.hidden = true;
+            if (collaborationsPanel) collaborationsPanel.hidden = true;
             if (button) { button.hidden = false; button.disabled = false; }
             if (refreshButton) refreshButton.hidden = false;
         }
@@ -81,6 +86,7 @@ async function loadCtipLinkStatus() {
         if (profileArea) profileArea.hidden = true;
         if (passportPanel) passportPanel.hidden = true;
         if (portfolioPanel) portfolioPanel.hidden = true;
+        if (collaborationsPanel) collaborationsPanel.hidden = true;
         if (button) { button.hidden = false; button.disabled = false; }
         if (refreshButton) refreshButton.hidden = false;
     }
@@ -166,6 +172,75 @@ async function loadCtipPortfolio() {
     }
 }
 
+async function loadCtipCollaborations() {
+    const panel = document.getElementById('ctip-collaborations-panel');
+    const list = document.getElementById('ctip-collaboration-list');
+    const status = document.getElementById('ctip-collaboration-status');
+    if (!panel || !list) return;
+    panel.hidden = false;
+    list.textContent = 'Loading collaborations…';
+    try {
+        const rows = await accountLinkRequest('/collaborations');
+        list.innerHTML = rows.length ? rows.map(item => {
+            let actionButtons = '';
+            if (item.can_respond) {
+                actionButtons = '<button class="btn btn-fill" type="button" data-collab-action="' + escapePortfolioHtml(item.id) + '" data-action="confirm">CONFIRM</button>' +
+                    '<button class="btn btn-outline" type="button" data-collab-action="' + escapePortfolioHtml(item.id) + '" data-action="decline">DECLINE</button>';
+            } else if (item.can_cancel) {
+                actionButtons = '<button class="btn btn-outline" type="button" data-collab-action="' + escapePortfolioHtml(item.id) + '" data-action="cancel">CANCEL INVITATION</button>';
+            }
+            return '<article class="portfolio-item" style="border:1px solid #333;padding:14px;margin:12px 0">' +
+                '<strong>' + escapePortfolioHtml(item.title) + '</strong>' +
+                '<p class="form-hint">' + escapePortfolioHtml(item.status.toUpperCase()) + ' · ' +
+                (item.is_creator ? 'WITH ' : 'FROM ') + escapePortfolioHtml(item.other_member?.name || 'CTIP Member') +
+                (item.other_member?.public_id ? ' · ' + escapePortfolioHtml(item.other_member.public_id) : '') + '</p>' +
+                (item.description ? '<p>' + escapePortfolioHtml(item.description) + '</p>' : '') +
+                (item.project_url ? '<a href="' + escapePortfolioHtml(item.project_url) + '" target="_blank" rel="noopener noreferrer">OPEN PROJECT ↗</a>' : '') +
+                '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">' + actionButtons + '</div></article>';
+        }).join('') : '<p class="form-hint">No collaboration invitations or projects yet.</p>';
+        list.querySelectorAll('[data-collab-action]').forEach(button => {
+            button.addEventListener('click', async () => {
+                const action = button.dataset.action;
+                if (action === 'cancel' && !confirm('Cancel this collaboration invitation?')) return;
+                button.disabled = true;
+                try {
+                    await accountLinkRequest('/collaborations/' + encodeURIComponent(button.dataset.collabAction) + '/' + action, 'POST');
+                    await loadCtipCollaborations();
+                } catch (error) {
+                    button.disabled = false;
+                    if (status) status.textContent = error.message || 'Could not update collaboration.';
+                }
+            });
+        });
+    } catch (error) {
+        list.textContent = error.message || 'Could not load collaborations.';
+    }
+}
+
+async function addCtipCollaboration(event) {
+    event.preventDefault();
+    const button = document.getElementById('ctip-collaboration-send');
+    const status = document.getElementById('ctip-collaboration-status');
+    const payload = {
+        partner_ctip_id: document.getElementById('ctip-collaboration-partner')?.value?.trim() || '',
+        title: document.getElementById('ctip-collaboration-title')?.value?.trim() || '',
+        description: document.getElementById('ctip-collaboration-description')?.value || '',
+        project_url: document.getElementById('ctip-collaboration-url')?.value?.trim() || ''
+    };
+    if (button) { button.disabled = true; button.textContent = 'SENDING…'; }
+    if (status) status.textContent = '';
+    try {
+        await accountLinkRequest('/collaborations', 'POST', payload);
+        document.getElementById('ctip-collaboration-form')?.reset();
+        if (status) status.textContent = 'Collaboration invitation sent.';
+        await loadCtipCollaborations();
+    } catch (error) {
+        if (status) status.textContent = error.message || 'Could not send invitation.';
+    } finally {
+        if (button) { button.disabled = false; button.textContent = 'SEND INVITATION'; }
+    }
+}
+
 async function addCtipPortfolioItem(event) {
     event.preventDefault();
     const button = document.getElementById('ctip-portfolio-add');
@@ -218,6 +293,7 @@ async function saveCtipPassport() {
 }
 
 document.getElementById('ctip-portfolio-form')?.addEventListener('submit', addCtipPortfolioItem);
+document.getElementById('ctip-collaboration-form')?.addEventListener('submit', addCtipCollaboration);
 
 window.loadCtipLinkStatus = loadCtipLinkStatus;
 window.generateCtipLinkCode = generateCtipLinkCode;
