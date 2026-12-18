@@ -5,6 +5,7 @@ function showPage(pageId) {
     if (!page) { console.warn('Unknown page:', pageId); return; }
     page.classList.add('active');
     if (pageId === 'feed' && window.fetchPosts) fetchPosts();
+    if (pageId === 'network' && window.loadCtipNetwork) loadCtipNetwork();
     if (pageId === 'ctip-store' && window.fetchCtipStore) fetchCtipStore();
     if (pageId === 'profile' && window.fetchMyPosts) fetchMyPosts();
     if (pageId === 'requests' && window.fetchRequests) fetchRequests();
