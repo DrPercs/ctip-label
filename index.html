@@ -81,6 +81,18 @@
             </div>
         </section>
 
+        <section class="publish-panel" id="ctip-passport-edit-panel" aria-labelledby="ctip-passport-edit-heading" hidden>
+            <h3 id="ctip-passport-edit-heading">EDIT CTIP PASSPORT</h3>
+            <p class="form-hint">These fields appear on your public CTIP Passport. Your CTIP ID, roles and membership number cannot be changed here.</p>
+            <label for="ctip-passport-name">Public name</label>
+            <input type="text" id="ctip-passport-name" maxlength="40" minlength="2" required>
+            <label for="ctip-passport-bio">Bio</label>
+            <textarea id="ctip-passport-bio" maxlength="500" rows="4" placeholder="Tell the CTIP community about your work…"></textarea>
+            <label style="display:flex;align-items:center;gap:9px"><input type="checkbox" id="ctip-passport-show-telegram"> Show Telegram username on public Passport</label>
+            <button class="btn btn-fill" id="ctip-passport-save" type="button" onclick="saveCtipPassport()">SAVE PASSPORT</button>
+            <p class="form-hint" id="ctip-passport-save-status" aria-live="polite"></p>
+        </section>
+
         <section class="publish-panel" aria-labelledby="publish-heading">
             <h3 id="publish-heading">PUBLISH A RELEASE</h3>
             <label for="post-title">Track title</label>
