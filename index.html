@@ -20,6 +20,7 @@
     <nav class="nav-center">
         <a href="#" onclick="showPage('home')" class="active">Главная</a>
         <a href="#" onclick="showPage('feed')">POSTS</a>
+        <a href="#" onclick="showPage('network')">NETWORK</a>
         <a href="#" onclick="showPage('ctip-store')">CTIP STORE</a>
         <a href="#" onclick="showPage('requests')">REQUESTS</a><a href="#" onclick="showPage('engineering')">ENGINEERING</a>
         <a href="#" id="create-ref-btn" onclick="showPage('requests')" style="display:none; color:var(--accent)">+ CREATE REF</a>
@@ -156,6 +157,28 @@
     <h2 class="section-title">Latest Releases</h2>
     <div class="grid" id="posts-container"></div>
 
+</div>
+
+<!-- CTIP NETWORK -->
+<div id="network" class="page">
+    <div class="section-title-row">
+        <h2 class="section-title">CTIP NETWORK</h2>
+        <span class="form-hint">DISCOVER CREATORS</span>
+    </div>
+    <form id="ctip-network-filter-form" class="publish-panel network-filters">
+        <label for="ctip-network-search">Search members</label>
+        <input id="ctip-network-search" name="q" type="search" maxlength="80" placeholder="Name, CTIP ID, bio or role">
+        <label for="ctip-network-role">Role</label>
+        <select id="ctip-network-role" name="role">
+            <option value="">All roles</option>
+            <option value="artist">Artists</option>
+            <option value="beatmaker">Beatmakers</option>
+            <option value="engineer">Engineers</option>
+        </select>
+        <button class="btn btn-fill" type="submit">SEARCH NETWORK</button>
+        <p class="form-hint" id="ctip-network-status" aria-live="polite">Loading public CTIP members…</p>
+    </form>
+    <div class="grid" id="ctip-network-results"></div>
 </div>
 
 <!-- CTIP STORE -->
@@ -307,6 +330,7 @@
 <script src="js/ctip-store.js"></script>
 <script src="js/requests.js"></script>\n<script src="js/engineering.js"></script>
 <script src="js/posts.js"></script>
+<script src="js/network.js"></script>
 <script src="js/likes.js"></script>
 <script src="js/app.js"></script>
 
