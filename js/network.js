@@ -1,5 +1,25 @@
-// Public CTIP Network — shared with the Telegram Mini App API.
+// Public CTIP Network and authenticated Social Layer.
 const CTIP_NETWORK_ENDPOINT = 'https://ctip-bot.onrender.com/api/ctip/community';
+const CTIP_SOCIAL_ENDPOINT = 'https://ctip-bot.onrender.com/api/account/social';
+
+async function ctipSocialRequest(path, method = 'GET', body = null) {
+    const { data: { session }, error } = await _supabase.auth.getSession();
+    if (error) throw error;
+    if (!session?.access_token) throw new Error('Sign in to your Website account and link your CTIP identity first.');
+    const response = await fetch(CTIP_SOCIAL_ENDPOINT + path, {
+        method,
+        headers: {
+            Authorization: 'Bearer ' + session.access_token,
+            ...(body ? { 'Content-Type': 'application/json' } : {})
+        },
+        body: body ? JSON.stringify(body) : undefined,
+        cache: 'no-store'
+    });
+    let payload = {};
+    try { payload = await response.json(); } catch (_) {}
+    if (!response.ok) throw new Error(payload.message || 'CTIP Social Layer is unavailable.');
+    return payload;
+}
 
 async function loadCtipNetwork() {
     const form = document.getElementById('ctip-network-filter-form');
@@ -7,16 +27,27 @@ async function loadCtipNetwork() {
     const status = document.getElementById('ctip-network-status');
     if (!form || !results || !status) return;
 
+    let followingIds = new Set();
+    let socialReady = false;
+    async function refreshSocial() {
+        try {
+            const data = await ctipSocialRequest('/overview');
+            followingIds = new Set((data.following_ids || []).map(id => String(id).toUpperCase()));
+            socialReady = true;
+            status.textContent = data.followers_count + ' followers · Following ' + data.following_count + ' members.';
+        } catch (error) {
+            socialReady = false;
+            status.textContent = error.message;
+        }
+    }
+
     async function searchMembers() {
         const params = new URLSearchParams(new FormData(form));
         params.set('limit', '250');
-        status.textContent = 'Searching CTIP Network…';
         results.innerHTML = '';
         try {
             const response = await fetch(CTIP_NETWORK_ENDPOINT + '?' + params.toString(), {
-                method: 'GET',
-                mode: 'cors',
-                cache: 'no-store'
+                method: 'GET', mode: 'cors', cache: 'no-store'
             });
             let members = [];
             try { members = await response.json(); } catch (_) {}
@@ -29,6 +60,10 @@ async function loadCtipNetwork() {
                 const bio = esc(member.bio || 'Creative member of CTIP.');
                 const publicId = esc(member.public_id || '');
                 const passport = '/id/' + encodeURIComponent(member.public_id || '');
+                const following = followingIds.has(String(member.public_id || '').toUpperCase());
+                const follow = socialReady
+                    ? '<button class="btn btn-outline" type="button" data-ctip-follow="' + publicId + '" data-following="' + following + '">' + (following ? 'FOLLOWING · UNFOLLOW' : 'FOLLOW') + '</button>'
+                    : '';
                 return '<article class="track-card network-member-card">' +
                     '<div class="track-author">CTIP MEMBER</div>' +
                     '<h3 class="track-title">' + name + '</h3>' +
@@ -36,13 +71,80 @@ async function loadCtipNetwork() {
                     '<p class="member-bio">' + bio + '</p>' +
                     '<div class="member-id">' + publicId + '</div>' +
                     '<a class="btn btn-outline" href="' + passport + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' +
-                    '</article>';
+                    follow + '</article>';
             }).join('') || '<p class="empty-state">No members match these filters.</p>';
-            status.textContent = members.length + ' public members found.';
+            status.textContent = members.length + ' public members found.' + (socialReady ? ' · ' + followingIds.size + ' following.' : '');
+            results.querySelectorAll('[data-ctip-follow]').forEach(button => {
+                button.addEventListener('click', async () => {
+                    button.disabled = true;
+                    const isFollowing = button.dataset.following === 'true';
+                    try {
+                        await ctipSocialRequest('/follow/' + encodeURIComponent(button.dataset.ctipFollow), isFollowing ? 'DELETE' : 'POST');
+                        await refreshSocial();
+                        await searchMembers();
+                    } catch (error) {
+                        status.textContent = error.message;
+                        button.disabled = false;
+                    }
+                });
+            });
         } catch (error) {
             console.error('CTIP Network error:', error);
             status.textContent = error.message || 'CTIP Network is temporarily unavailable.';
         }
+    }
+
+    async function showFollowingFeed() {
+        try {
+            const events = await ctipSocialRequest('/feed');
+            const esc = window.escapeHtml;
+            results.innerHTML = events.map(event =>
+                '<article class="track-card"><div class="track-author">' + esc(event.actor?.public_id || 'CTIP MEMBER') + '</div>' +
+                '<h3 class="track-title">' + esc(event.title) + '</h3><p>' + esc(event.description || '') + '</p>' +
+                '<time>' + esc(event.created_at || '') + '</time></article>'
+            ).join('') || '<p class="empty-state">No public updates yet. Follow CTIP members to build your feed.</p>';
+        } catch (error) { status.textContent = error.message; }
+    }
+
+    async function showNotifications() {
+        try {
+            const items = await ctipSocialRequest('/notifications');
+            const esc = window.escapeHtml;
+            results.innerHTML = items.map(item =>
+                '<article class="track-card"><div class="track-author">' + esc((item.notification_type || '').replace('_', ' ').toUpperCase()) + '</div>' +
+                '<h3 class="track-title">' + esc(item.title) + '</h3><p>' + esc(item.body) + '</p>' +
+                '<time>' + esc(item.created_at || '') + '</time>' +
+                (!item.read_at ? '<button class="btn btn-outline" type="button" data-notification-read="' + esc(item.id) + '">MARK AS READ</button>' : '') +
+                '</article>'
+            ).join('') || '<p class="empty-state">No notifications yet.</p>';
+            results.querySelectorAll('[data-notification-read]').forEach(button => button.addEventListener('click', async () => {
+                button.disabled = true;
+                try {
+                    await ctipSocialRequest('/notifications', 'POST', { id: button.dataset.notificationRead });
+                    await showNotifications();
+                } catch (error) { status.textContent = error.message; button.disabled = false; }
+            }));
+        } catch (error) { status.textContent = error.message; }
+    }
+
+    let tabs = document.getElementById('ctip-social-tabs');
+    if (!tabs) {
+        tabs = document.createElement('div');
+        tabs.id = 'ctip-social-tabs';
+        tabs.className = 'social-tabs';
+        tabs.innerHTML = '<button class="btn btn-fill" type="button" data-social-tab="discover">DISCOVER</button>' +
+            '<button class="btn btn-outline" type="button" data-social-tab="feed">FOLLOWING FEED</button>' +
+            '<button class="btn btn-outline" type="button" data-social-tab="notifications">NOTIFICATIONS</button>';
+        form.insertAdjacentElement('afterend', tabs);
+        tabs.addEventListener('click', async event => {
+            const button = event.target.closest('[data-social-tab]');
+            if (!button) return;
+            tabs.querySelectorAll('button').forEach(item => item.className = item === button ? 'btn btn-fill' : 'btn btn-outline');
+            form.hidden = button.dataset.socialTab !== 'discover';
+            if (button.dataset.socialTab === 'discover') await searchMembers();
+            if (button.dataset.socialTab === 'feed') await showFollowingFeed();
+            if (button.dataset.socialTab === 'notifications') await showNotifications();
+        });
     }
 
     if (!form.dataset.networkBound) {
@@ -52,6 +154,7 @@ async function loadCtipNetwork() {
         });
         form.dataset.networkBound = 'true';
     }
+    await refreshSocial();
     await searchMembers();
 }
 
