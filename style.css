@@ -421,3 +421,13 @@ button:disabled { opacity: .55; cursor: wait; }
 @media(max-width:600px) {
     .ctip-store-buy-actions { grid-template-columns: 1fr; }
 }
+
+
+/* CTIP Network */
+.network-filters { max-width: 760px; }
+.network-filters input, .network-filters select { width: 100%; }
+.network-member-card { min-width: 0; overflow-wrap: anywhere; }
+.network-member-card .member-role { color: var(--accent); font-size: .62rem; font-weight: 800; letter-spacing: .08em; }
+.network-member-card .member-bio { color: var(--gray); font-size: .72rem; line-height: 1.6; min-height: 2.4em; }
+.network-member-card .member-id { color: #888; font-family: 'Space Mono', monospace; font-size: .58rem; margin: 10px 0; }
+.network-member-card .btn { display: inline-block; text-decoration: none; }
