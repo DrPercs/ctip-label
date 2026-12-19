@@ -108,7 +108,8 @@ async function loadCtipNetwork() {
             const button = results.querySelector('[data-feed-more]');
             if (button) { button.disabled = true; button.textContent = 'LOADING…'; }
             try {
-                const events = await ctipSocialRequest('/feed?limit=' + pageSize + '&offset=' + offset);
+                const page = await ctipSocialRequest('/feed?limit=' + pageSize + '&offset=' + offset);
+                const events = page.items || [];
                 const cards = events.map(event => {
                     const actorId = String(event.actor?.public_id || '');
                     const actorName = esc(event.actor?.name || actorId || 'CTIP MEMBER');
@@ -122,7 +123,7 @@ async function loadCtipNetwork() {
                 else if (cards) list.insertAdjacentHTML('beforeend', cards);
                 offset += events.length;
                 button?.remove();
-                if (events.length === pageSize) {
+                if (page.has_more) {
                     const more = document.createElement('button');
                     more.type = 'button'; more.dataset.feedMore = 'true'; more.className = 'btn btn-outline';
                     more.textContent = 'LOAD MORE UPDATES'; more.addEventListener('click', loadNext);
