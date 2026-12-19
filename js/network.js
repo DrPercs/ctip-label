@@ -137,24 +137,57 @@ async function loadCtipNetwork() {
     }
 
     async function showNotifications() {
-        try {
-            const items = await ctipSocialRequest('/notifications');
-            const esc = window.escapeHtml;
-            results.innerHTML = items.map(item =>
-                '<article class="track-card"><div class="track-author">' + esc((item.notification_type || '').replace('_', ' ').toUpperCase()) + '</div>' +
-                '<h3 class="track-title">' + esc(item.title) + '</h3><p>' + esc(item.body) + '</p>' +
-                '<time>' + esc(item.created_at || '') + '</time>' +
-                (!item.read_at ? '<button class="btn btn-outline" type="button" data-notification-read="' + esc(item.id) + '">MARK AS READ</button>' : '') +
-                '</article>'
-            ).join('') || '<p class="empty-state">No notifications yet.</p>';
-            results.querySelectorAll('[data-notification-read]').forEach(button => button.addEventListener('click', async () => {
-                button.disabled = true;
-                try {
-                    await ctipSocialRequest('/notifications', 'POST', { id: button.dataset.notificationRead });
-                    await showNotifications();
-                } catch (error) { status.textContent = error.message; button.disabled = false; }
-            }));
-        } catch (error) { status.textContent = error.message; }
+        let offset = 0;
+        const pageSize = 25;
+        const esc = window.escapeHtml;
+        results.innerHTML = '<div class="section-head"><h2>Notifications</h2><span>Loading…</span></div><div id="ctip-notification-list"></div>';
+        const list = document.getElementById('ctip-notification-list');
+        const markAll = document.createElement('button');
+        markAll.type = 'button'; markAll.className = 'btn btn-outline'; markAll.textContent = 'MARK ALL AS READ';
+        markAll.addEventListener('click', async () => {
+            markAll.disabled = true;
+            try { await ctipSocialRequest('/notifications', 'POST', { action: 'mark_all_read' }); await showNotifications(); }
+            catch (error) { status.textContent = error.message; markAll.disabled = false; }
+        });
+        results.appendChild(markAll);
+        const loadNext = async () => {
+            const more = results.querySelector('[data-notification-more]');
+            if (more) { more.disabled = true; more.textContent = 'LOADING…'; }
+            try {
+                const page = await ctipSocialRequest('/notifications?limit=' + pageSize + '&offset=' + offset);
+                const items = page.items || [];
+                const cards = items.map(item => {
+                    const actorId = String(item.actor?.public_id || '');
+                    const actor = actorId ? '<a class="btn btn-outline" href="/id/' + encodeURIComponent(actorId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' : '';
+                    return '<article class="track-card"><div class="track-author">' + esc(String(item.notification_type || 'notification').replaceAll('_', ' ').toUpperCase()) + '</div>' +
+                        '<h3 class="track-title">' + esc(item.title || 'CTIP notification') + '</h3><p>' + esc(item.body || '') + '</p>' +
+                        '<time>' + esc(item.created_at || '') + '</time>' + actor +
+                        (!item.read_at ? '<button class="btn btn-outline" type="button" data-notification-read="' + esc(item.id) + '">MARK AS READ</button>' : '') +
+                        '</article>';
+                }).join('');
+                if (offset === 0) list.innerHTML = cards || '<p class="empty-state">No notifications yet.</p>';
+                else if (cards) list.insertAdjacentHTML('beforeend', cards);
+                offset += items.length;
+                more?.remove();
+                const heading = results.querySelector('.section-head span');
+                if (heading) heading.textContent = (page.unread_in_page || 0) + ' unread in latest page';
+                if (page.has_more) {
+                    const button = document.createElement('button');
+                    button.type = 'button'; button.dataset.notificationMore = 'true'; button.className = 'btn btn-outline';
+                    button.textContent = 'LOAD MORE NOTIFICATIONS'; button.addEventListener('click', loadNext);
+                    results.appendChild(button);
+                }
+                results.querySelectorAll('[data-notification-read]').forEach(button => button.onclick = async () => {
+                    button.disabled = true;
+                    try { await ctipSocialRequest('/notifications', 'POST', { id: button.dataset.notificationRead }); await showNotifications(); }
+                    catch (error) { status.textContent = error.message; button.disabled = false; }
+                });
+            } catch (error) {
+                status.textContent = error.message;
+                if (more) { more.disabled = false; more.textContent = 'RETRY LOADING'; }
+            }
+        };
+        await loadNext();
     }
 
     let tabs = document.getElementById('ctip-social-tabs');
