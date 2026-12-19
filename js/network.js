@@ -121,7 +121,7 @@ async function loadCtipNetwork() {
                 }).join('');
                 if (offset === 0) list.innerHTML = cards || '<p class="empty-state">No public updates yet. Follow CTIP members to build your feed.</p>';
                 else if (cards) list.insertAdjacentHTML('beforeend', cards);
-                offset += events.length;
+                offset = Number.isInteger(page.next_offset) ? page.next_offset : offset + events.length;
                 button?.remove();
                 if (page.has_more) {
                     const more = document.createElement('button');
