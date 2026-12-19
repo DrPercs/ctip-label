@@ -137,6 +137,62 @@ async function loadCtipNetwork() {
         await loadNext();
     }
 
+    async function showSocialMembers(kind) {
+        form.hidden = true;
+        let offset = 0;
+        const pageSize = 25;
+        const heading = kind === 'followers' ? 'Followers' : 'Following';
+        results.innerHTML = '<div class="section-head"><h2>' + heading + '</h2><span>Loading members…</span></div><div id="ctip-social-members-list"></div>';
+        const list = document.getElementById('ctip-social-members-list');
+        const loadNext = async () => {
+            const more = results.querySelector('[data-social-members-more]');
+            if (more) { more.disabled = true; more.textContent = 'LOADING…'; }
+            try {
+                const page = await ctipSocialRequest('/members?kind=' + kind + '&limit=' + pageSize + '&offset=' + offset);
+                const members = page.items || [];
+                const cards = members.map(member => {
+                    const publicId = String(member.public_id || '');
+                    const key = publicId.toUpperCase();
+                    const isFollowing = followingIds.has(key);
+                    const follow = socialReady
+                        ? '<button class="btn btn-outline" type="button" data-social-member-follow="' + esc(publicId) + '" data-following="' + isFollowing + '">' +
+                            (isFollowing ? 'FOLLOWING · UNFOLLOW' : 'FOLLOW BACK') + '</button>'
+                        : '';
+                    return '<article class="track-card network-member-card"><div class="track-author">' + esc((member.roles || []).join(' · ') || 'CTIP MEMBER') + '</div>' +
+                        '<h3 class="track-title">' + esc(member.name || publicId) + '</h3><p class="member-bio">' + esc(member.bio || '') + '</p>' +
+                        '<div class="member-id">' + esc(publicId) + '</div>' +
+                        '<a class="btn btn-outline" href="/id/' + encodeURIComponent(publicId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' + follow + '</article>';
+                }).join('');
+                if (offset === 0) list.innerHTML = cards || '<p class="empty-state">No ' + heading.toLowerCase() + ' yet.</p>';
+                else if (cards) list.insertAdjacentHTML('beforeend', cards);
+                offset = Number.isInteger(page.next_offset) ? page.next_offset : offset + members.length;
+                more?.remove();
+                if (page.has_more) {
+                    const button = document.createElement('button');
+                    button.type = 'button'; button.dataset.socialMembersMore = 'true'; button.className = 'btn btn-outline';
+                    button.textContent = 'LOAD MORE ' + heading.toUpperCase(); button.addEventListener('click', loadNext);
+                    results.appendChild(button);
+                }
+                results.querySelectorAll('[data-social-member-follow]').forEach(button => {
+                    button.onclick = async () => {
+                        button.disabled = true;
+                        try {
+                            const unfollow = button.dataset.following === 'true';
+                            await ctipSocialRequest('/follow/' + encodeURIComponent(button.dataset.socialMemberFollow), unfollow ? 'DELETE' : 'POST');
+                            await refreshSocial();
+                            await showSocialMembers(kind);
+                        } catch (error) { status.textContent = error.message; button.disabled = false; }
+                    };
+                });
+            } catch (error) {
+                status.textContent = error.message;
+                if (more) { more.disabled = false; more.textContent = 'RETRY LOADING'; }
+                else list.insertAdjacentHTML('beforeend', '<p class="empty-state">' + esc(error.message) + '</p>');
+            }
+        };
+        await loadNext();
+    }
+
     async function showNotifications() {
         let offset = 0;
         const pageSize = 25;
@@ -197,6 +253,8 @@ async function loadCtipNetwork() {
         tabs.id = 'ctip-social-tabs';
         tabs.className = 'social-tabs';
         tabs.innerHTML = '<button class="btn btn-fill" type="button" data-social-tab="discover">DISCOVER</button>' +
+            '<button class="btn btn-outline" type="button" data-social-tab="following">FOLLOWING</button>' +
+            '<button class="btn btn-outline" type="button" data-social-tab="followers">FOLLOWERS</button>' +
             '<button class="btn btn-outline" type="button" data-social-tab="feed">FOLLOWING FEED</button>' +
             '<button class="btn btn-outline" type="button" data-social-tab="notifications">NOTIFICATIONS</button>';
         form.insertAdjacentElement('afterend', tabs);
@@ -206,6 +264,8 @@ async function loadCtipNetwork() {
             tabs.querySelectorAll('button').forEach(item => item.className = item === button ? 'btn btn-fill' : 'btn btn-outline');
             form.hidden = button.dataset.socialTab !== 'discover';
             if (button.dataset.socialTab === 'discover') await searchMembers();
+            if (button.dataset.socialTab === 'following') await showSocialMembers('following');
+            if (button.dataset.socialTab === 'followers') await showSocialMembers('followers');
             if (button.dataset.socialTab === 'feed') await showFollowingFeed();
             if (button.dataset.socialTab === 'notifications') await showNotifications();
         });
