@@ -99,19 +99,41 @@ async function loadCtipNetwork() {
     }
 
     async function showFollowingFeed() {
-        try {
-            const events = await ctipSocialRequest('/feed');
-            const esc = window.escapeHtml;
-            results.innerHTML = events.map(event => {
-                const actorId = String(event.actor?.public_id || '');
-                const actorName = esc(event.actor?.name || actorId || 'CTIP MEMBER');
-                const eventType = esc(String(event.event_type || 'activity').replaceAll('_', ' ').toUpperCase());
-                const passport = actorId ? '<a class="btn btn-outline" href="/id/' + encodeURIComponent(actorId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' : '';
-                return '<article class="track-card"><div class="track-author">' + eventType + ' · ' + actorName + '</div>' +
-                    '<h3 class="track-title">' + esc(event.title || 'CTIP update') + '</h3><p>' + esc(event.description || '') + '</p>' +
-                    '<time>' + esc(event.created_at || '') + '</time>' + passport + '</article>';
-            }).join('') || '<p class="empty-state">No public updates yet. Follow CTIP members to build your feed.</p>';
-        } catch (error) { status.textContent = error.message; }
+        let offset = 0;
+        const pageSize = 25;
+        const esc = window.escapeHtml;
+        results.innerHTML = '<div class="section-head"><h2>Following Feed</h2><span>Latest public activity</span></div><div id="ctip-following-feed-list"></div>';
+        const list = document.getElementById('ctip-following-feed-list');
+        const loadNext = async () => {
+            const button = results.querySelector('[data-feed-more]');
+            if (button) { button.disabled = true; button.textContent = 'LOADING…'; }
+            try {
+                const events = await ctipSocialRequest('/feed?limit=' + pageSize + '&offset=' + offset);
+                const cards = events.map(event => {
+                    const actorId = String(event.actor?.public_id || '');
+                    const actorName = esc(event.actor?.name || actorId || 'CTIP MEMBER');
+                    const eventType = esc(String(event.event_type || 'activity').replaceAll('_', ' ').toUpperCase());
+                    const passport = actorId ? '<a class="btn btn-outline" href="/id/' + encodeURIComponent(actorId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' : '';
+                    return '<article class="track-card"><div class="track-author">' + eventType + ' · ' + actorName + '</div>' +
+                        '<h3 class="track-title">' + esc(event.title || 'CTIP update') + '</h3><p>' + esc(event.description || '') + '</p>' +
+                        '<time>' + esc(event.created_at || '') + '</time>' + passport + '</article>';
+                }).join('');
+                if (offset === 0) list.innerHTML = cards || '<p class="empty-state">No public updates yet. Follow CTIP members to build your feed.</p>';
+                else if (cards) list.insertAdjacentHTML('beforeend', cards);
+                offset += events.length;
+                button?.remove();
+                if (events.length === pageSize) {
+                    const more = document.createElement('button');
+                    more.type = 'button'; more.dataset.feedMore = 'true'; more.className = 'btn btn-outline';
+                    more.textContent = 'LOAD MORE UPDATES'; more.addEventListener('click', loadNext);
+                    results.appendChild(more);
+                }
+            } catch (error) {
+                status.textContent = error.message;
+                if (button) { button.disabled = false; button.textContent = 'RETRY LOADING'; }
+            }
+        };
+        await loadNext();
     }
 
     async function showNotifications() {
