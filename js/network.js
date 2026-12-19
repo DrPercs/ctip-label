@@ -102,11 +102,15 @@ async function loadCtipNetwork() {
         try {
             const events = await ctipSocialRequest('/feed');
             const esc = window.escapeHtml;
-            results.innerHTML = events.map(event =>
-                '<article class="track-card"><div class="track-author">' + esc(event.actor?.public_id || 'CTIP MEMBER') + '</div>' +
-                '<h3 class="track-title">' + esc(event.title) + '</h3><p>' + esc(event.description || '') + '</p>' +
-                '<time>' + esc(event.created_at || '') + '</time></article>'
-            ).join('') || '<p class="empty-state">No public updates yet. Follow CTIP members to build your feed.</p>';
+            results.innerHTML = events.map(event => {
+                const actorId = String(event.actor?.public_id || '');
+                const actorName = esc(event.actor?.name || actorId || 'CTIP MEMBER');
+                const eventType = esc(String(event.event_type || 'activity').replaceAll('_', ' ').toUpperCase());
+                const passport = actorId ? '<a class="btn btn-outline" href="/id/' + encodeURIComponent(actorId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' : '';
+                return '<article class="track-card"><div class="track-author">' + eventType + ' · ' + actorName + '</div>' +
+                    '<h3 class="track-title">' + esc(event.title || 'CTIP update') + '</h3><p>' + esc(event.description || '') + '</p>' +
+                    '<time>' + esc(event.created_at || '') + '</time>' + passport + '</article>';
+            }).join('') || '<p class="empty-state">No public updates yet. Follow CTIP members to build your feed.</p>';
         } catch (error) { status.textContent = error.message; }
     }
 
