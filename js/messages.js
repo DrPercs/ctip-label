@@ -57,7 +57,7 @@
             const renderRows = () => {
                 const term = (search?.value || '').trim().toLowerCase();
                 const filtered = rows.filter(row => !term || (row.peer.name + ' ' + row.peer.public_id).toLowerCase().includes(term));
-                list.innerHTML = filtered.map(row => '<article class="portfolio-item"><strong>' + esc(row.peer.name) + '</strong><p class="form-hint">' + esc(row.peer.public_id) + '</p><p>' + esc(row.last_message?.body || 'Conversation started') + '</p><button class="btn btn-outline" type="button" data-open-chat="' + esc(row.id) + '" data-peer-name="' + esc(row.peer.name) + '" data-peer-id="' + esc(row.peer.public_id) + '">OPEN CHAT</button></article>').join('') || '<p class="form-hint">Your inbox is empty.</p>';
+                list.innerHTML = filtered.map(row => '<article class="portfolio-item"><strong>' + esc(row.peer.name) + '</strong><p class="form-hint">' + esc(row.peer.public_id) + '</p><p>' + messageHtml(row.last_message?.body || 'Conversation started') + '</p>' + (row.unread ? '<span class="tag">UNREAD</span>' : '') + '<button class="btn btn-outline" type="button" data-open-chat="' + esc(row.id) + '" data-peer-name="' + esc(row.peer.name) + '" data-peer-id="' + esc(row.peer.public_id) + '">OPEN CHAT</button></article>').join('') || '<p class="form-hint">Your inbox is empty.</p>';
                 list.querySelectorAll('[data-open-chat]').forEach(button => button.addEventListener('click', () => showChat(button.dataset.openChat, button.dataset.peerName, button.dataset.peerId)));
             };
             renderRows();
