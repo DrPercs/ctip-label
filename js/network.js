@@ -29,11 +29,16 @@ async function loadCtipNetwork() {
 
     let followingIds = new Set();
     let recommendedIds = new Set();
+    let socialCounts = { followers_count: 0, following_count: 0 };
     let socialReady = false;
     async function refreshSocial() {
         try {
             const data = await ctipSocialRequest('/overview');
             followingIds = new Set((data.following_ids || []).map(id => String(id).toUpperCase()));
+            socialCounts = {
+                followers_count: Number(data.followers_count) || 0,
+                following_count: Number(data.following_count) || 0
+            };
             recommendedIds = new Set((data.recommendations || []).map(member => String(member.public_id || '').toUpperCase()));
             socialReady = true;
             status.textContent = data.followers_count + ' followers · Following ' + data.following_count + ' members.';
@@ -64,6 +69,18 @@ async function loadCtipNetwork() {
                 if (!response.ok) throw new Error(page.message || 'Could not load CTIP Network.');
                 if (!Array.isArray(page.items)) throw new Error('Unexpected Network response.');
                 const members = page.items;
+                if (socialReady && members.length) {
+                    const publicIds = members.map(member => String(member.public_id || '').toUpperCase()).filter(Boolean);
+                    if (publicIds.length) {
+                        const state = await ctipSocialRequest('/status?public_ids=' + encodeURIComponent(publicIds.join(',')));
+                        const activeFollowing = new Set((state.following_ids || []).map(id => String(id).toUpperCase()));
+                        members.forEach(member => {
+                            const key = String(member.public_id || '').toUpperCase();
+                            if (activeFollowing.has(key)) followingIds.add(key);
+                            else followingIds.delete(key);
+                        });
+                    }
+                }
                 if (offset === 0 && !filters.get('q') && !filters.get('role')) {
                     members.sort((a, b) => Number(recommendedIds.has(String(b.public_id || '').toUpperCase())) - Number(recommendedIds.has(String(a.public_id || '').toUpperCase())));
                 }
@@ -178,7 +195,8 @@ async function loadCtipNetwork() {
         let offset = 0;
         const pageSize = 25;
         const heading = kind === 'followers' ? 'Followers' : 'Following';
-        results.innerHTML = '<div class="section-head"><h2>' + heading + '</h2><span>Loading members…</span></div><div id="ctip-social-members-list"></div>';
+        const totalCount = kind === 'followers' ? socialCounts.followers_count : socialCounts.following_count;
+        results.innerHTML = '<div class="section-head"><h2>' + heading + '</h2><span>' + totalCount + ' active members</span></div><div id="ctip-social-members-list"></div>';
         const list = document.getElementById('ctip-social-members-list');
         const loadNext = async () => {
             const more = results.querySelector('[data-social-members-more]');
@@ -188,8 +206,7 @@ async function loadCtipNetwork() {
                 const members = page.items || [];
                 const cards = members.map(member => {
                     const publicId = String(member.public_id || '');
-                    const key = publicId.toUpperCase();
-                    const isFollowing = followingIds.has(key);
+                    const isFollowing = Boolean(member.is_following);
                     const follow = socialReady
                         ? '<button class="btn btn-outline" type="button" data-social-member-follow="' + esc(publicId) + '" data-following="' + isFollowing + '">' +
                             (isFollowing ? 'FOLLOWING · UNFOLLOW' : 'FOLLOW BACK') + '</button>'
