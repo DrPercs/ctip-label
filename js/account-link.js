@@ -30,6 +30,7 @@ async function loadCtipLinkStatus() {
     const passportPanel = document.getElementById('ctip-passport-edit-panel');
     const portfolioPanel = document.getElementById('ctip-portfolio-panel');
     const collaborationsPanel = document.getElementById('ctip-collaborations-panel');
+    const messagesPanel = document.getElementById('ctip-messages-panel');
     if (!window.currentUser) {
         setAccountLinkMessage('Sign in to connect your existing Telegram CTIP account.');
         if (button) { button.hidden = false; button.disabled = true; }
@@ -39,6 +40,7 @@ async function loadCtipLinkStatus() {
         if (passportPanel) passportPanel.hidden = true;
         if (portfolioPanel) portfolioPanel.hidden = true;
         if (collaborationsPanel) collaborationsPanel.hidden = true;
+        if (messagesPanel) messagesPanel.hidden = true;
         return;
     }
     if (button) button.disabled = true;
@@ -62,7 +64,9 @@ async function loadCtipLinkStatus() {
             if (passportPanel) passportPanel.hidden = !status.ctip_id;
             if (portfolioPanel) portfolioPanel.hidden = !status.ctip_id;
             if (collaborationsPanel) collaborationsPanel.hidden = !status.ctip_id;
+            if (messagesPanel) messagesPanel.hidden = !status.ctip_id;
             if (status.ctip_id) {
+                if (window.loadCtipMessages) await window.loadCtipMessages();
                 const name = document.getElementById('ctip-passport-name');
                 const bio = document.getElementById('ctip-passport-bio');
                 const show = document.getElementById('ctip-passport-show-telegram');
@@ -80,6 +84,7 @@ async function loadCtipLinkStatus() {
             if (passportPanel) passportPanel.hidden = true;
             if (portfolioPanel) portfolioPanel.hidden = true;
             if (collaborationsPanel) collaborationsPanel.hidden = true;
+            if (messagesPanel) messagesPanel.hidden = true;
             if (button) { button.hidden = false; button.disabled = false; }
             if (refreshButton) refreshButton.hidden = false;
         }
