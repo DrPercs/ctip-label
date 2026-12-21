@@ -14,11 +14,17 @@
         activeConversation = conversationId;
         const chat = $('ctip-messages-chat');
         chat.hidden = false;
-        chat.innerHTML = '<h4>' + esc(peerName) + '</h4><button class="btn btn-outline" type="button" id="ctip-chat-block">BLOCK MEMBER</button><div id="ctip-chat-history" class="request-list">Loading…</div><form id="ctip-chat-form" style="display:grid;gap:8px;margin-top:12px"><textarea name="message" rows="3" maxlength="4000" required placeholder="Write a message…"></textarea><button class="btn btn-fill">SEND</button></form>';
+        chat.innerHTML = '<h4>' + esc(peerName) + '</h4><button class="btn btn-outline" type="button" id="ctip-chat-block">BLOCK MEMBER</button> <button class="btn btn-outline" type="button" id="ctip-chat-report">REPORT</button><div id="ctip-chat-history" class="request-list">Loading…</div><form id="ctip-chat-form" style="display:grid;gap:8px;margin-top:12px"><textarea name="message" rows="3" maxlength="4000" required placeholder="Write a message…"></textarea><button class="btn btn-fill">SEND</button></form>';
         $('ctip-chat-block').addEventListener('click', async () => {
             if (!confirm('Block this CTIP member? They will not be able to send messages to you.')) return;
             try { await api('/blocks/' + encodeURIComponent(peerId), 'POST', {}); status('Member blocked.'); await showBlocks(); }
             catch (error) { status(error.message || 'Could not block member.'); }
+        });
+        $('ctip-chat-report').addEventListener('click', async () => {
+            const details = prompt('Describe the issue (10–2,000 characters). Reports are private and reviewed by CTIP admins.');
+            if (!details) return;
+            try { await api('/reports', 'POST', {public_id: peerId, details}); status('Report submitted to CTIP Trust & Safety.'); }
+            catch (error) { status(error.message || 'Could not submit report.'); }
         });
         loadChat();
         $('ctip-chat-form').addEventListener('submit', async e => {
