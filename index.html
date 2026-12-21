@@ -90,6 +90,8 @@
             <label for="ctip-passport-bio">Bio</label>
             <textarea id="ctip-passport-bio" maxlength="500" rows="4" placeholder="Tell the CTIP community about your work…"></textarea>
             <label style="display:flex;align-items:center;gap:9px"><input type="checkbox" id="ctip-passport-show-telegram"> Show Telegram username on public Passport</label>
+            <label style="display:flex;align-items:center;gap:9px;margin-top:12px"><input type="checkbox" id="ctip-passport-allow-messages"> Allow message requests from CTIP members</label>
+            <p class="form-hint">Off by default. When disabled, other members cannot start a new conversation with you. Existing accepted chats remain available.</p>
             <button class="btn btn-fill" id="ctip-passport-save" type="button" onclick="saveCtipPassport()">SAVE PASSPORT</button>
             <p class="form-hint" id="ctip-passport-save-status" aria-live="polite"></p>
         </section>
