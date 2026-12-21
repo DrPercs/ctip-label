@@ -66,9 +66,11 @@ async function loadCtipLinkStatus() {
                 const name = document.getElementById('ctip-passport-name');
                 const bio = document.getElementById('ctip-passport-bio');
                 const show = document.getElementById('ctip-passport-show-telegram');
+                const allowMessages = document.getElementById('ctip-passport-allow-messages');
                 if (name) name.value = status.ctip_name || '';
                 if (bio) bio.value = status.ctip_bio || '';
                 if (show) show.checked = status.show_telegram !== false;
+                if (allowMessages) allowMessages.checked = status.allow_message_requests === true;
                 await loadCtipPortfolio();
                 await loadCtipCollaborations();
             }
@@ -271,6 +273,7 @@ async function saveCtipPassport() {
     const public_name = document.getElementById('ctip-passport-name')?.value?.trim() || '';
     const bio = document.getElementById('ctip-passport-bio')?.value || '';
     const show_telegram = !!document.getElementById('ctip-passport-show-telegram')?.checked;
+    const allow_message_requests = !!document.getElementById('ctip-passport-allow-messages')?.checked;
     if (public_name.length < 2 || public_name.length > 40) {
         if (status) status.textContent = 'Public name must be 2–40 characters.';
         return;
@@ -282,7 +285,7 @@ async function saveCtipPassport() {
     if (button) { button.disabled = true; button.textContent = 'SAVING…'; }
     if (status) status.textContent = '';
     try {
-        await accountLinkRequest('/passport', 'POST', { public_name, bio, show_telegram });
+        await accountLinkRequest('/passport', 'POST', { public_name, bio, show_telegram, allow_message_requests });
         if (status) status.textContent = 'CTIP Passport updated successfully.';
         await loadCtipLinkStatus();
     } catch (error) {
