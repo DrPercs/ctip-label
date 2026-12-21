@@ -10,11 +10,16 @@
         return accountLinkRequest('/messages' + path, method, body);
     }
     function status(message) { if ($('ctip-messages-status')) $('ctip-messages-status').textContent = message || ''; }
-    function showChat(conversationId, peerName) {
+    function showChat(conversationId, peerName, peerId) {
         activeConversation = conversationId;
         const chat = $('ctip-messages-chat');
         chat.hidden = false;
-        chat.innerHTML = '<h4>' + esc(peerName) + '</h4><div id="ctip-chat-history" class="request-list">Loading…</div><form id="ctip-chat-form" style="display:grid;gap:8px;margin-top:12px"><textarea name="message" rows="3" maxlength="4000" required placeholder="Write a message…"></textarea><button class="btn btn-fill">SEND</button></form>';
+        chat.innerHTML = '<h4>' + esc(peerName) + '</h4><button class="btn btn-outline" type="button" id="ctip-chat-block">BLOCK MEMBER</button><div id="ctip-chat-history" class="request-list">Loading…</div><form id="ctip-chat-form" style="display:grid;gap:8px;margin-top:12px"><textarea name="message" rows="3" maxlength="4000" required placeholder="Write a message…"></textarea><button class="btn btn-fill">SEND</button></form>';
+        $('ctip-chat-block').addEventListener('click', async () => {
+            if (!confirm('Block this CTIP member? They will not be able to send messages to you.')) return;
+            try { await api('/blocks/' + encodeURIComponent(peerId), 'POST', {}); status('Member blocked.'); await showBlocks(); }
+            catch (error) { status(error.message || 'Could not block member.'); }
+        });
         loadChat();
         $('ctip-chat-form').addEventListener('submit', async e => {
             e.preventDefault();
@@ -41,8 +46,8 @@
         const list = $('ctip-messages-list'); list.textContent = 'Loading inbox…';
         try {
             const rows = await api('/conversations');
-            list.innerHTML = rows.map(row => '<article class="portfolio-item"><strong>' + esc(row.peer.name) + '</strong><p class="form-hint">' + esc(row.peer.public_id) + '</p><p>' + esc(row.last_message?.body || 'Conversation started') + '</p><button class="btn btn-outline" type="button" data-open-chat="' + esc(row.id) + '" data-peer-name="' + esc(row.peer.name) + '">OPEN CHAT</button></article>').join('') || '<p class="form-hint">Your inbox is empty.</p>';
-            list.querySelectorAll('[data-open-chat]').forEach(button => button.addEventListener('click', () => showChat(button.dataset.openChat, button.dataset.peerName)));
+            list.innerHTML = rows.map(row => '<article class="portfolio-item"><strong>' + esc(row.peer.name) + '</strong><p class="form-hint">' + esc(row.peer.public_id) + '</p><p>' + esc(row.last_message?.body || 'Conversation started') + '</p><button class="btn btn-outline" type="button" data-open-chat="' + esc(row.id) + '" data-peer-name="' + esc(row.peer.name) + '" data-peer-id="' + esc(row.peer.public_id) + '">OPEN CHAT</button></article>').join('') || '<p class="form-hint">Your inbox is empty.</p>';
+            list.querySelectorAll('[data-open-chat]').forEach(button => button.addEventListener('click', () => showChat(button.dataset.openChat, button.dataset.peerName, button.dataset.peerId)));
         } catch (error) { list.textContent = error.message || 'Could not load inbox.'; }
     }
     async function showRequests(box) {
@@ -57,11 +62,24 @@
                 button.disabled = true;
                 try {
                     const result = await api('/requests/' + encodeURIComponent(button.dataset.id) + '/' + button.dataset.requestAction, 'POST', {});
-                    if (result.conversation_id) await showChat(result.conversation_id, 'Conversation');
+                    if (result.conversation_id) await showChat(result.conversation_id, 'Conversation', '');
                     else await showRequests(box);
                 } catch (error) { button.disabled = false; status(error.message || 'Could not update request.'); }
             }));
         } catch (error) { list.textContent = error.message || 'Could not load requests.'; }
+    }
+    async function showBlocks() {
+        activeConversation = null; $('ctip-messages-chat').hidden = true;
+        const list = $('ctip-messages-list'); list.textContent = 'Loading blocked members…';
+        try {
+            const rows = await api('/blocks');
+            list.innerHTML = rows.map(row => '<article class="portfolio-item"><strong>' + esc(row.name) + '</strong><p class="form-hint">' + esc(row.public_id) + '</p><button class="btn btn-outline" data-unblock="' + esc(row.public_id) + '">UNBLOCK</button></article>').join('') || '<p class="form-hint">You have not blocked anyone.</p>';
+            list.querySelectorAll('[data-unblock]').forEach(button => button.addEventListener('click', async () => {
+                button.disabled = true;
+                try { await api('/blocks/' + encodeURIComponent(button.dataset.unblock), 'DELETE'); await showBlocks(); }
+                catch (error) { button.disabled = false; status(error.message || 'Could not unblock member.'); }
+            }));
+        } catch (error) { list.textContent = error.message || 'Could not load blocked members.'; }
     }
     async function sendRequest(event) {
         event.preventDefault();
@@ -87,6 +105,7 @@
             $('ctip-messages-inbox').addEventListener('click', showConversations);
             $('ctip-messages-requests').addEventListener('click', () => showRequests('incoming'));
             $('ctip-messages-outgoing').addEventListener('click', () => showRequests('outgoing'));
+            $('ctip-messages-blocked').addEventListener('click', showBlocks);
         }
         await showConversations();
     };
