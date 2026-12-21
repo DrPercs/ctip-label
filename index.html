@@ -82,6 +82,26 @@
             </div>
         </section>
 
+        <section class="publish-panel" id="ctip-messages-panel" hidden>
+            <h3>CTIP MESSAGES</h3>
+            <p class="form-hint">Private 1:1 messages between CTIP members. New conversations require the recipient's opt-in.</p>
+            <form id="ctip-message-request-form" style="display:grid;gap:10px">
+                <label for="ctip-message-target">Recipient CTIP ID</label>
+                <input id="ctip-message-target" maxlength="25" placeholder="CTIP-XXXXXXXX" required>
+                <label for="ctip-message-first">Message request</label>
+                <textarea id="ctip-message-first" maxlength="4000" rows="3" placeholder="Write a short introduction…" required></textarea>
+                <button class="btn btn-fill" type="submit">SEND MESSAGE REQUEST</button>
+            </form>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin:16px 0">
+                <button class="btn btn-outline" type="button" id="ctip-messages-inbox">INBOX</button>
+                <button class="btn btn-outline" type="button" id="ctip-messages-requests">INCOMING REQUESTS</button>
+                <button class="btn btn-outline" type="button" id="ctip-messages-outgoing">OUTGOING</button>
+            </div>
+            <div id="ctip-messages-list" aria-live="polite"></div>
+            <div id="ctip-messages-chat" hidden></div>
+            <p class="form-hint" id="ctip-messages-status" aria-live="polite"></p>
+        </section>
+
         <section class="publish-panel" id="ctip-passport-edit-panel" aria-labelledby="ctip-passport-edit-heading" hidden>
             <h3 id="ctip-passport-edit-heading">EDIT CTIP PASSPORT</h3>
             <p class="form-hint">These fields appear on your public CTIP Passport. Your CTIP ID, roles and membership number cannot be changed here.</p>
@@ -329,6 +349,7 @@
 <script src="js/ui.js"></script>
 <script src="js/auth.js"></script>
 <script src="js/account-link.js"></script>
+<script src="js/messages.js"></script>
 <script src="js/ctip-store.js"></script>
 <script src="js/requests.js"></script>\n<script src="js/engineering.js"></script>
 <script src="js/posts.js"></script>
