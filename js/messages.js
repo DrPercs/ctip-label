@@ -56,13 +56,13 @@
         try {
             const rows = await api('/requests?box=' + box);
             list.innerHTML = rows.map(row => '<article class="portfolio-item"><strong>' + esc(row.peer.name) + '</strong><p class="form-hint">' + esc(row.peer.public_id) + '</p><p>' + esc(row.initial_message) + '</p>' +
-                (box === 'incoming' ? '<button class="btn btn-fill" data-request-action="accept" data-id="' + esc(row.id) + '">ACCEPT</button> <button class="btn btn-outline" data-request-action="decline" data-id="' + esc(row.id) + '">DECLINE</button>' :
+                (box === 'incoming' ? '<button class="btn btn-fill" data-request-action="accept" data-id="' + esc(row.id) + '" data-peer-name="' + esc(row.peer.name) + '" data-peer-id="' + esc(row.peer.public_id) + '">ACCEPT</button> <button class="btn btn-outline" data-request-action="decline" data-id="' + esc(row.id) + '">DECLINE</button>' :
                 '<button class="btn btn-outline" data-request-action="cancel" data-id="' + esc(row.id) + '">CANCEL</button>') + '</article>').join('') || '<p class="form-hint">No pending requests.</p>';
             list.querySelectorAll('[data-request-action]').forEach(button => button.addEventListener('click', async () => {
                 button.disabled = true;
                 try {
                     const result = await api('/requests/' + encodeURIComponent(button.dataset.id) + '/' + button.dataset.requestAction, 'POST', {});
-                    if (result.conversation_id) await showChat(result.conversation_id, 'Conversation', '');
+                    if (result.conversation_id) await showChat(result.conversation_id, button.dataset.peerName || 'Conversation', button.dataset.peerId || '');
                     else await showRequests(box);
                 } catch (error) { button.disabled = false; status(error.message || 'Could not update request.'); }
             }));
