@@ -1,5 +1,6 @@
 // Securely link an existing Supabase-authenticated Website account to a Telegram CTIP identity.
 const CTIP_ACCOUNT_API = 'https://ctip-bot.onrender.com/api/account';
+const CTIP_TAXONOMY_API = 'https://ctip-bot.onrender.com/api/ctip/taxonomy';
 
 function setAccountLinkMessage(message) {
     const status = document.getElementById('ctip-link-status');
@@ -22,12 +23,64 @@ async function accountLinkRequest(path, method = 'GET', body = null) {
     return payload;
 }
 
+async function renderCtipRoleEditor(status) {
+    const panel = document.getElementById('ctip-role-edit-panel');
+    const options = document.getElementById('ctip-role-options');
+    if (!panel || !options) return;
+    panel.hidden = !status.ctip_id;
+    if (!status.ctip_id) return;
+    try {
+        const response = await fetch(CTIP_TAXONOMY_API, { cache: 'no-store' });
+        if (!response.ok) throw new Error('Role catalogue is unavailable.');
+        const taxonomy = await response.json();
+        const selected = new Set(status.ctip_role_keys || []);
+        options.replaceChildren();
+        (taxonomy.roles || []).forEach(role => {
+            if (!role || typeof role.key !== 'string' || typeof role.label !== 'string') return;
+            const label = document.createElement('label');
+            label.style.cssText = 'display:flex;align-items:center;gap:9px';
+            const input = document.createElement('input');
+            input.type = 'checkbox';
+            input.value = role.key;
+            input.checked = selected.has(role.key);
+            input.disabled = role.key === 'beatmaker' && !input.checked;
+            label.append(input, document.createTextNode(role.label));
+            options.appendChild(label);
+        });
+    } catch (error) {
+        options.textContent = error.message || 'Could not load available roles.';
+        const saveButton = document.getElementById('ctip-roles-save');
+        if (saveButton) saveButton.disabled = true;
+    }
+}
+
+async function saveCtipRoles() {
+    const button = document.getElementById('ctip-roles-save');
+    const status = document.getElementById('ctip-roles-save-status');
+    const options = document.getElementById('ctip-role-options');
+    if (!button || !options) return;
+    const roles = [...options.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.value);
+    button.disabled = true;
+    button.textContent = 'SAVING…';
+    try {
+        await accountLinkRequest('/roles', 'POST', { roles });
+        if (status) status.textContent = 'Professional roles updated.';
+        await loadCtipLinkStatus();
+    } catch (error) {
+        if (status) status.textContent = error.message || 'Could not update professional roles.';
+    } finally {
+        button.disabled = false;
+        button.textContent = 'SAVE ROLES';
+    }
+}
+
 async function loadCtipLinkStatus() {
     const button = document.getElementById('ctip-link-generate');
     const codeArea = document.getElementById('ctip-link-code-area');
     const profileArea = document.getElementById('ctip-link-profile');
     const refreshButton = document.getElementById('ctip-link-refresh');
     const passportPanel = document.getElementById('ctip-passport-edit-panel');
+    const rolePanel = document.getElementById('ctip-role-edit-panel');
     const portfolioPanel = document.getElementById('ctip-portfolio-panel');
     const collaborationsPanel = document.getElementById('ctip-collaborations-panel');
     const messagesPanel = document.getElementById('ctip-messages-panel');
@@ -38,6 +91,7 @@ async function loadCtipLinkStatus() {
         if (profileArea) profileArea.hidden = true;
         if (refreshButton) refreshButton.hidden = true;
         if (passportPanel) passportPanel.hidden = true;
+        if (rolePanel) rolePanel.hidden = true;
         if (portfolioPanel) portfolioPanel.hidden = true;
         if (collaborationsPanel) collaborationsPanel.hidden = true;
         if (messagesPanel) messagesPanel.hidden = true;
@@ -62,10 +116,12 @@ async function loadCtipLinkStatus() {
             if (codeArea) codeArea.hidden = true;
             if (refreshButton) refreshButton.hidden = true;
             if (passportPanel) passportPanel.hidden = !status.ctip_id;
+            if (rolePanel) rolePanel.hidden = !status.ctip_id;
             if (portfolioPanel) portfolioPanel.hidden = !status.ctip_id;
             if (collaborationsPanel) collaborationsPanel.hidden = !status.ctip_id;
             if (messagesPanel) messagesPanel.hidden = !status.ctip_id;
             if (status.ctip_id) {
+                await renderCtipRoleEditor(status);
                 if (window.loadCtipMessages) await window.loadCtipMessages();
                 const name = document.getElementById('ctip-passport-name');
                 const bio = document.getElementById('ctip-passport-bio');
@@ -82,6 +138,7 @@ async function loadCtipLinkStatus() {
             setAccountLinkMessage('Your Website account is not connected to Telegram yet. Generate a one-time code to link them.');
             if (profileArea) profileArea.hidden = true;
             if (passportPanel) passportPanel.hidden = true;
+            if (rolePanel) rolePanel.hidden = true;
             if (portfolioPanel) portfolioPanel.hidden = true;
             if (collaborationsPanel) collaborationsPanel.hidden = true;
             if (messagesPanel) messagesPanel.hidden = true;
@@ -92,6 +149,7 @@ async function loadCtipLinkStatus() {
         setAccountLinkMessage(error.message || 'Could not check the CTIP account connection.');
         if (profileArea) profileArea.hidden = true;
         if (passportPanel) passportPanel.hidden = true;
+        if (rolePanel) rolePanel.hidden = true;
         if (portfolioPanel) portfolioPanel.hidden = true;
         if (collaborationsPanel) collaborationsPanel.hidden = true;
         if (button) { button.hidden = false; button.disabled = false; }
@@ -303,5 +361,6 @@ async function saveCtipPassport() {
 document.getElementById('ctip-portfolio-form')?.addEventListener('submit', addCtipPortfolioItem);
 document.getElementById('ctip-collaboration-form')?.addEventListener('submit', addCtipCollaboration);
 
+document.getElementById('ctip-roles-save')?.addEventListener('click', saveCtipRoles);
 window.loadCtipLinkStatus = loadCtipLinkStatus;
 window.generateCtipLinkCode = generateCtipLinkCode;
