@@ -27,6 +27,8 @@ async function renderCtipRoleEditor(status) {
     const panel = document.getElementById('ctip-role-edit-panel');
     const options = document.getElementById('ctip-role-options');
     if (!panel || !options) return;
+    const saveButton = document.getElementById('ctip-roles-save');
+    if (saveButton) saveButton.disabled = false;
     panel.hidden = !status.ctip_id;
     if (!status.ctip_id) return;
     try {
@@ -43,13 +45,12 @@ async function renderCtipRoleEditor(status) {
             input.type = 'checkbox';
             input.value = role.key;
             input.checked = selected.has(role.key);
-            input.disabled = role.key === 'beatmaker' && !input.checked;
-            label.append(input, document.createTextNode(role.label));
+            input.disabled = role.key === 'beatmaker';
+            label.append(input, document.createTextNode(role.key === 'beatmaker' ? role.label + ' — application only' : role.label));
             options.appendChild(label);
         });
     } catch (error) {
         options.textContent = error.message || 'Could not load available roles.';
-        const saveButton = document.getElementById('ctip-roles-save');
         if (saveButton) saveButton.disabled = true;
     }
 }
