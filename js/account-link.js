@@ -75,6 +75,133 @@ async function saveCtipRoles() {
     }
 }
 
+
+async function renderCtipSpecializationEditor(status) {
+    const panel = document.getElementById('ctip-specialization-panel');
+    const specs = document.getElementById('ctip-specialization-options');
+    const genres = document.getElementById('ctip-genre-options');
+    const note = document.getElementById('ctip-specializations-status');
+    if (!panel || !specs || !genres) return;
+    panel.hidden = !status.ctip_id;
+    if (!status.ctip_id) return;
+    try {
+        const data = await accountLinkRequest('/specializations');
+        const names = {artist:'Artist',beatmaker:'Beatmaker',engineer:'Engineer',producer:'Producer',
+            songwriter_composer:'Songwriter / Composer',visual_creator:'Visual Creator',
+            music_industry_professional:'Music Industry Professional'};
+        const groups = {};
+        (data.specializations || []).forEach(x => (groups[x.role_key] ||= []).push(x));
+        specs.innerHTML = (status.ctip_role_keys || []).map(role => {
+            const rows = groups[role] || [];
+            return '<section style="margin:18px 0"><h4>' + escapePortfolioHtml(names[role] || role) +
+                '</h4><div style="display:grid;gap:8px">' + rows.map(x =>
+                '<label style="display:flex;align-items:center;gap:9px"><input type="checkbox" data-spec-key="' +
+                escapePortfolioHtml(x.key) + '" ' + (x.selected ? 'checked' : '') + '>' +
+                escapePortfolioHtml(x.label) + ' · ' + escapePortfolioHtml((x.status || 'unverified').toUpperCase()) +
+                (x.rejection_reason ? ' — ' + escapePortfolioHtml(x.rejection_reason) : '') + '</label>'
+            ).join('') + '</div><button class="btn btn-outline" type="button" data-add-spec="' + role +
+                '">+ ADD SPECIALIZATION</button><form data-suggestion="' + role +
+                '" hidden style="display:grid;gap:8px;margin-top:8px"><input name="label" minlength="2" maxlength="80" required placeholder="Specialization name">' +
+                '<textarea name="description" maxlength="300" rows="2" placeholder="Description (optional)"></textarea>' +
+                '<button class="btn btn-fill" type="submit">SUBMIT FOR REVIEW</button></form></section>';
+        }).join('') || '<p class="form-hint">Select a professional role first to unlock its specializations.</p>';
+        const selected = new Set(data.selected_genre_ids || []);
+        const genreGroups = {};
+        (data.genres || []).forEach(x => (genreGroups[x.group_name] ||= []).push(x));
+        genres.innerHTML = Object.entries(genreGroups).map(([group, rows]) =>
+            '<section style="margin:16px 0"><h4>' + escapePortfolioHtml(group) +
+            '</h4><div style="display:grid;gap:8px">' + rows.map(x =>
+                '<label style="display:flex;align-items:center;gap:9px"><input type="checkbox" data-genre-key="' +
+                escapePortfolioHtml(x.key) + '" ' + (selected.has(x.id) ? 'checked' : '') + '>' +
+                escapePortfolioHtml(x.label) + '</label>'
+            ).join('') + '</div></section>'
+        ).join('');
+        specs.querySelectorAll('[data-add-spec]').forEach(button => button.onclick = () => {
+            const form = specs.querySelector('[data-suggestion="' + button.dataset.addSpec + '"]');
+            if (form) form.hidden = !form.hidden;
+        });
+        specs.querySelectorAll('[data-suggestion]').forEach(form => form.onsubmit = async event => {
+            event.preventDefault();
+            const button = form.querySelector('button');
+            button.disabled = true;
+            try {
+                await accountLinkRequest('/specialization-suggestions', 'POST', {
+                    role_key: form.dataset.suggestion,
+                    label: form.elements.label.value.trim(),
+                    description: form.elements.description.value.trim()
+                });
+                form.reset(); form.hidden = true;
+                if (note) note.textContent = 'Suggestion submitted for Admin review.';
+            } catch (error) { if (note) note.textContent = error.message; }
+            finally { button.disabled = false; }
+        });
+        const save = document.getElementById('ctip-specializations-save');
+        if (save) save.onclick = async () => {
+            save.disabled = true;
+            try {
+                await accountLinkRequest('/specializations', 'POST', {
+                    specialization_keys: [...specs.querySelectorAll('[data-spec-key]:checked')].map(x => x.dataset.specKey),
+                    genre_keys: [...genres.querySelectorAll('[data-genre-key]:checked')].map(x => x.dataset.genreKey)
+                });
+                if (note) note.textContent = 'Specializations and genres saved.';
+                await renderCtipSpecializationEditor(status);
+            } catch (error) { if (note) note.textContent = error.message; }
+            finally { save.disabled = false; }
+        };
+        const admin = document.getElementById('ctip-specialization-admin');
+        if (admin) {
+            admin.hidden = status.is_admin !== true;
+            if (status.is_admin) await renderCtipSpecializationAdmin();
+        }
+    } catch (error) { specs.textContent = error.message || 'Could not load specializations.'; }
+}
+
+async function renderCtipSpecializationAdmin() {
+    const root = document.getElementById('ctip-specialization-review-list');
+    const note = document.getElementById('ctip-specializations-status');
+    if (!root) return;
+    try {
+        const queue = await accountLinkRequest('/admin/specializations');
+        const cards = (queue.specializations || []).map(x =>
+            '<article style="border:1px solid #333;padding:12px;margin:10px 0"><strong>' +
+            escapePortfolioHtml(x.member?.public_name || x.member?.public_id || 'Member') +
+            '</strong><p>' + escapePortfolioHtml(x.specialization?.label || '') + ' · ' +
+            escapePortfolioHtml(x.status) + '</p><button class="btn btn-fill" data-spec-review="' + x.id +
+            '" data-action="verify">VERIFY</button> <button class="btn btn-outline" data-spec-review="' + x.id +
+            '" data-action="reject">REJECT</button></article>'
+        ).join('');
+        const suggestions = (queue.suggestions || []).map(x =>
+            '<article style="border:1px solid #333;padding:12px;margin:10px 0"><strong>' +
+            escapePortfolioHtml(x.label) + '</strong><p>' + escapePortfolioHtml(x.role_key) + ' · ' +
+            escapePortfolioHtml(x.member?.public_name || x.member?.public_id || 'Member') + '</p>' +
+            '<p>' + escapePortfolioHtml(x.description || '') + '</p><button class="btn btn-fill" data-suggestion-review="' +
+            x.id + '" data-action="approve_suggestion">APPROVE</button> <button class="btn btn-outline" data-suggestion-review="' +
+            x.id + '" data-action="reject_suggestion">REJECT</button></article>'
+        ).join('');
+        root.innerHTML = '<h4>Member selections</h4>' + (cards || '<p class="form-hint">No pending specialization reviews.</p>') +
+            '<h4>New suggestions</h4>' + (suggestions || '<p class="form-hint">No new suggestions.</p>');
+        root.querySelectorAll('[data-spec-review]').forEach(button => button.onclick = async () => {
+            button.disabled = true;
+            try {
+                await accountLinkRequest('/admin/specializations', 'POST', {
+                    action: button.dataset.action, selection_id: button.dataset.specReview
+                });
+                await renderCtipSpecializationAdmin();
+            } catch (error) { if (note) note.textContent = error.message; button.disabled = false; }
+        });
+        root.querySelectorAll('[data-suggestion-review]').forEach(button => button.onclick = async () => {
+            button.disabled = true;
+            try {
+                await accountLinkRequest('/admin/specializations', 'POST', {
+                    action: button.dataset.action, suggestion_id: button.dataset.suggestionReview
+                });
+                await renderCtipSpecializationAdmin();
+            } catch (error) { if (note) note.textContent = error.message; button.disabled = false; }
+        });
+    } catch (error) { root.textContent = error.message || 'Could not load Admin review queue.'; }
+}
+
+
 async function loadCtipLinkStatus() {
     const button = document.getElementById('ctip-link-generate');
     const codeArea = document.getElementById('ctip-link-code-area');
@@ -82,6 +209,7 @@ async function loadCtipLinkStatus() {
     const refreshButton = document.getElementById('ctip-link-refresh');
     const passportPanel = document.getElementById('ctip-passport-edit-panel');
     const rolePanel = document.getElementById('ctip-role-edit-panel');
+    const specializationPanel = document.getElementById('ctip-specialization-panel');
     const portfolioPanel = document.getElementById('ctip-portfolio-panel');
     const collaborationsPanel = document.getElementById('ctip-collaborations-panel');
     const messagesPanel = document.getElementById('ctip-messages-panel');
@@ -93,6 +221,7 @@ async function loadCtipLinkStatus() {
         if (refreshButton) refreshButton.hidden = true;
         if (passportPanel) passportPanel.hidden = true;
         if (rolePanel) rolePanel.hidden = true;
+        if (specializationPanel) specializationPanel.hidden = true;
         if (portfolioPanel) portfolioPanel.hidden = true;
         if (collaborationsPanel) collaborationsPanel.hidden = true;
         if (messagesPanel) messagesPanel.hidden = true;
@@ -118,11 +247,13 @@ async function loadCtipLinkStatus() {
             if (refreshButton) refreshButton.hidden = true;
             if (passportPanel) passportPanel.hidden = !status.ctip_id;
             if (rolePanel) rolePanel.hidden = !status.ctip_id;
+            if (specializationPanel) specializationPanel.hidden = !status.ctip_id;
             if (portfolioPanel) portfolioPanel.hidden = !status.ctip_id;
             if (collaborationsPanel) collaborationsPanel.hidden = !status.ctip_id;
             if (messagesPanel) messagesPanel.hidden = !status.ctip_id;
             if (status.ctip_id) {
                 await renderCtipRoleEditor(status);
+                await renderCtipSpecializationEditor(status);
                 if (window.loadCtipMessages) await window.loadCtipMessages();
                 const name = document.getElementById('ctip-passport-name');
                 const bio = document.getElementById('ctip-passport-bio');
@@ -140,6 +271,7 @@ async function loadCtipLinkStatus() {
             if (profileArea) profileArea.hidden = true;
             if (passportPanel) passportPanel.hidden = true;
             if (rolePanel) rolePanel.hidden = true;
+            if (specializationPanel) specializationPanel.hidden = true;
             if (portfolioPanel) portfolioPanel.hidden = true;
             if (collaborationsPanel) collaborationsPanel.hidden = true;
             if (messagesPanel) messagesPanel.hidden = true;
