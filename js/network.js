@@ -1,6 +1,7 @@
 // Public CTIP Network and authenticated Social Layer.
 const CTIP_NETWORK_ENDPOINT = 'https://ctip-bot.onrender.com/api/ctip/community';
 const CTIP_SOCIAL_ENDPOINT = 'https://ctip-bot.onrender.com/api/account/social';
+const CTIP_TAXONOMY_ENDPOINT = 'https://ctip-bot.onrender.com/api/ctip/taxonomy';
 
 async function ctipSocialRequest(path, method = 'GET', body = null) {
     const { data: { session }, error } = await _supabase.auth.getSession();
@@ -21,11 +22,35 @@ async function ctipSocialRequest(path, method = 'GET', body = null) {
     return payload;
 }
 
+async function populateCtipRoleFilter() {
+    const select = document.getElementById('ctip-network-role');
+    if (!select) return;
+    const selected = select.value;
+    try {
+        const response = await fetch(CTIP_TAXONOMY_ENDPOINT, { cache: 'no-store' });
+        if (!response.ok) return;
+        const taxonomy = await response.json();
+        if (!Array.isArray(taxonomy.roles)) return;
+        select.replaceChildren(new Option('All roles', ''));
+        taxonomy.roles.forEach(role => {
+            if (role && typeof role.key === 'string' && typeof role.label === 'string') {
+                select.add(new Option(role.label, role.key));
+            }
+        });
+        if ([...select.options].some(option => option.value === selected)) {
+            select.value = selected;
+        }
+    } catch (_) {
+        // Keep the static All roles option if the taxonomy endpoint is unavailable.
+    }
+}
+
 async function loadCtipNetwork() {
     const form = document.getElementById('ctip-network-filter-form');
     const results = document.getElementById('ctip-network-results');
     const status = document.getElementById('ctip-network-status');
     if (!form || !results || !status) return;
+    await populateCtipRoleFilter();
 
     let followingIds = new Set();
     let recommendedIds = new Set();
