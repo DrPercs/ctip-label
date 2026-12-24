@@ -5,14 +5,15 @@ async function fetchPosts() {
     container.innerHTML = '<p class="empty-state">LOADING RELEASES...</p>';
     const { data: posts, error } = await _supabase.from('posts').select('*, profiles(username)').order('created_at', { ascending: false });
     if (error) { console.error('Error fetching posts:', error); container.innerHTML = '<p class="empty-state">Could not load releases.</p>'; return; }
-    const profileIds = [...new Set((posts || []).map(post => post.user_id).filter(Boolean))].slice(0, 50);
-    let passportMap = {};
-    if (profileIds.length) {
+    const profileIds = [...new Set((posts || []).map(post => post.user_id).filter(Boolean))];
+    const passportMap = {};
+    for (let index = 0; index < profileIds.length; index += 50) {
+        const batch = profileIds.slice(index, index + 50);
         try {
-            const response = await fetch('https://ctip-bot.onrender.com/api/ctip/passports/by-profiles?ids=' + encodeURIComponent(profileIds.join(',')), { cache: 'no-store' });
-            if (response.ok) passportMap = await response.json();
+            const response = await fetch('https://ctip-bot.onrender.com/api/ctip/passports/by-profiles?ids=' + encodeURIComponent(batch.join(',')), { cache: 'no-store' });
+            if (response.ok) Object.assign(passportMap, await response.json());
         } catch (lookupError) {
-            console.warn('CTIP Passport author lookup unavailable:', lookupError);
+            console.warn('CTIP Passport author lookup unavailable for a feed batch:', lookupError);
         }
     }
     renderPosts(posts || [], container, { passportMap });
