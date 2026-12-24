@@ -24,8 +24,10 @@ async function ctipSocialRequest(path, method = 'GET', body = null) {
 
 async function populateCtipRoleFilter() {
     const select = document.getElementById('ctip-network-role');
+    const specializationSelect = document.getElementById('ctip-network-specialization');
+    const genreSelect = document.getElementById('ctip-network-genre');
     if (!select) return;
-    const selected = select.value;
+    const selected = { role: select.value, specialization: specializationSelect?.value || '', genre: genreSelect?.value || '' };
     try {
         const response = await fetch(CTIP_TAXONOMY_ENDPOINT, { cache: 'no-store' });
         if (!response.ok) return;
@@ -33,12 +35,22 @@ async function populateCtipRoleFilter() {
         if (!Array.isArray(taxonomy.roles)) return;
         select.replaceChildren(new Option('All roles', ''));
         taxonomy.roles.forEach(role => {
-            if (role && typeof role.key === 'string' && typeof role.label === 'string') {
-                select.add(new Option(role.label, role.key));
-            }
+            if (role && typeof role.key === 'string' && typeof role.label === 'string') select.add(new Option(role.label, role.key));
         });
-        if ([...select.options].some(option => option.value === selected)) {
-            select.value = selected;
+        if (specializationSelect) {
+            specializationSelect.replaceChildren(new Option('All specializations', ''));
+            Object.values(taxonomy.specializations || {}).flat().forEach(item => {
+                if (item && typeof item.key === 'string' && typeof item.label === 'string') specializationSelect.add(new Option(item.label, item.key));
+            });
+        }
+        if (genreSelect) {
+            genreSelect.replaceChildren(new Option('All genres', ''));
+            (taxonomy.genre_catalog || []).forEach(item => {
+                if (item && typeof item.key === 'string' && typeof item.label === 'string') genreSelect.add(new Option(item.label, item.key));
+            });
+        }
+        for (const [key, element] of Object.entries({ role: select, specialization: specializationSelect, genre: genreSelect })) {
+            if (element && [...element.options].some(option => option.value === selected[key])) element.value = selected[key];
         }
     } catch (_) {
         // Keep the static All roles option if the taxonomy endpoint is unavailable.
@@ -106,7 +118,7 @@ async function loadCtipNetwork() {
                         });
                     }
                 }
-                if (offset === 0 && !filters.get('q') && !filters.get('role')) {
+                if (offset === 0 && !filters.get('q') && !filters.get('role') && !filters.get('specialization') && !filters.get('genre')) {
                     members.sort((a, b) => Number(recommendedIds.has(String(b.public_id || '').toUpperCase())) - Number(recommendedIds.has(String(a.public_id || '').toUpperCase())));
                 }
                 const esc = window.escapeHtml;
@@ -114,6 +126,8 @@ async function loadCtipNetwork() {
                     const name = esc(member.name || 'CTIP Member');
                     const roles = esc((member.roles || []).join(' · ') || 'CTIP Member');
                     const bio = esc(member.bio || 'Creative member of CTIP.');
+                    const specializations = (member.specializations || []).map(item => item.label + (item.status === 'verified' ? ' ✓' : '')).join(' · ');
+                    const genres = (member.genres || []).map(item => item.label).join(' · ');
                     const publicId = esc(member.public_id || '');
                     const passport = '/id/' + encodeURIComponent(member.public_id || '');
                     const following = followingIds.has(String(member.public_id || '').toUpperCase());
@@ -127,6 +141,8 @@ async function loadCtipNetwork() {
                         '<h3 class="track-title">' + name + '</h3>' +
                         '<div class="member-role">' + roles + '</div>' +
                         '<p class="member-bio">' + bio + '</p>' +
+                        (specializations ? '<div class="member-role">SPECIALIZATIONS · ' + esc(specializations) + '</div>' : '') +
+                        (genres ? '<div class="member-role">GENRES · ' + esc(genres) + '</div>' : '') +
                         '<div class="member-id">' + publicId + '</div>' +
                         '<a class="btn btn-outline" href="' + passport + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' +
                         follow + '</article>';
