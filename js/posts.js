@@ -66,8 +66,30 @@ async function createPost() {
         const { error: uploadError } = await _supabase.storage.from('tracks').upload(fileName, file, { contentType: file.type, upsert: false });
         if (uploadError) throw uploadError;
         const { data: urlData } = _supabase.storage.from('tracks').getPublicUrl(fileName);
-        const { error: dbError } = await _supabase.from('posts').insert([{ user_id: user.id, title, track_url: urlData.publicUrl, genre: 'TRAP' }]);
+        const { data: createdPosts, error: dbError } = await _supabase.from('posts')
+            .insert([{ user_id: user.id, title, track_url: urlData.publicUrl, genre: 'TRAP' }])
+            .select('id');
         if (dbError) { await _supabase.storage.from('tracks').remove([fileName]); throw dbError; }
+        const postId = createdPosts?.[0]?.id;
+        if (postId) {
+            try {
+                const { data: { session } } = await _supabase.auth.getSession();
+                if (session?.access_token) {
+                    const activityResponse = await fetch('https://ctip-bot.onrender.com/api/account/social/release', {
+                        method: 'POST',
+                        headers: {
+                            Authorization: 'Bearer ' + session.access_token,
+                            'Content-Type': 'application/json'
+                        },
+                        body: JSON.stringify({ post_id: postId }),
+                        cache: 'no-store'
+                    });
+                    if (!activityResponse.ok) console.warn('CTIP release activity was not published:', await activityResponse.text());
+                }
+            } catch (activityError) {
+                console.warn('CTIP release activity could not be published:', activityError);
+            }
+        }
         alert('Успешно опубликовано!');
         titleInput.value = ''; fileInput.value = '';
         await fetchPosts(); await fetchMyPosts();
