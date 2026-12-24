@@ -81,7 +81,11 @@ async function renderCtipSpecializationEditor(status) {
     const specs = document.getElementById('ctip-specialization-options');
     const genres = document.getElementById('ctip-genre-options');
     const note = document.getElementById('ctip-specializations-status');
+    const editor = document.getElementById('ctip-specialization-editor');
+    const editButton = document.getElementById('ctip-specializations-edit');
     if (!panel || !specs || !genres) return;
+    if (editor) editor.hidden = false;
+    if (editButton) { editButton.hidden = true; editButton.onclick = () => { if (editor) editor.hidden = false; editButton.hidden = true; }; }
     panel.hidden = !status.ctip_id;
     if (!status.ctip_id) return;
     try {
@@ -144,7 +148,8 @@ async function renderCtipSpecializationEditor(status) {
                     genre_keys: [...genres.querySelectorAll('[data-genre-key]:checked')].map(x => x.dataset.genreKey)
                 });
                 if (note) note.textContent = 'Specializations and genres saved.';
-                await renderCtipSpecializationEditor(status);
+                if (editor) editor.hidden = true;
+                if (editButton) editButton.hidden = false;
             } catch (error) { if (note) note.textContent = error.message; }
             finally { save.disabled = false; }
         };
