@@ -64,7 +64,9 @@ async function loadCtipNetwork() {
     if (!form || !results || !status) return;
     await populateCtipRoleFilter();
 
+    const esc = window.escapeHtml;
     let followingIds = new Set();
+    let recommendations = [];
     let recommendedIds = new Set();
     let socialCounts = { followers_count: 0, following_count: 0 };
     let socialReady = false;
@@ -76,6 +78,7 @@ async function loadCtipNetwork() {
                 followers_count: Number(data.followers_count) || 0,
                 following_count: Number(data.following_count) || 0
             };
+            recommendations = data.recommendations || [];
             recommendedIds = new Set((data.recommendations || []).map(member => String(member.public_id || '').toUpperCase()));
             socialReady = true;
             status.textContent = data.followers_count + ' followers · Following ' + data.following_count + ' members.';
@@ -106,16 +109,19 @@ async function loadCtipNetwork() {
                 if (!response.ok) throw new Error(page.message || 'Could not load CTIP Network.');
                 if (!Array.isArray(page.items)) throw new Error('Unexpected Network response.');
                 const members = page.items;
+                let stateReady = socialReady;
                 if (socialReady && members.length) {
                     const publicIds = members.map(member => String(member.public_id || '').toUpperCase()).filter(Boolean);
                     if (publicIds.length) {
-                        const state = await ctipSocialRequest('/status?public_ids=' + encodeURIComponent(publicIds.join(',')));
-                        const activeFollowing = new Set((state.following_ids || []).map(id => String(id).toUpperCase()));
-                        members.forEach(member => {
-                            const key = String(member.public_id || '').toUpperCase();
-                            if (activeFollowing.has(key)) followingIds.add(key);
-                            else followingIds.delete(key);
-                        });
+                        try {
+                            const state = await ctipSocialRequest('/status?public_ids=' + encodeURIComponent(publicIds.join(',')));
+                            const activeFollowing = new Set((state.following_ids || []).map(id => String(id).toUpperCase()));
+                            members.forEach(member => {
+                                const key = String(member.public_id || '').toUpperCase();
+                                if (activeFollowing.has(key)) followingIds.add(key);
+                                else followingIds.delete(key);
+                            });
+                        } catch (_) { stateReady = false; }
                     }
                 }
                 if (offset === 0 && !filters.get('q') && !filters.get('role') && !filters.get('specialization') && !filters.get('genre')) {
@@ -129,9 +135,9 @@ async function loadCtipNetwork() {
                     const specializations = (member.specializations || []).map(item => item.label + (item.status === 'verified' ? ' ✓' : '')).join(' · ');
                     const genres = (member.genres || []).map(item => item.label).join(' · ');
                     const publicId = esc(member.public_id || '');
-                    const passport = '/id/' + encodeURIComponent(member.public_id || '');
+                    const passport = 'https://ctip-bot.onrender.com/id/' + encodeURIComponent(member.public_id || '');
                     const following = followingIds.has(String(member.public_id || '').toUpperCase());
-                    const follow = socialReady
+                    const follow = stateReady
                         ? '<button class="btn btn-outline" type="button" data-ctip-follow="' + publicId + '" data-following="' + following + '">'
                             + (following ? 'FOLLOWING · UNFOLLOW' : 'FOLLOW') + '</button>'
                         : '';
@@ -159,7 +165,7 @@ async function loadCtipNetwork() {
                 more?.remove();
                 const heading = results.querySelector('.section-head span');
                 if (heading) heading.textContent = offset + ' public members loaded.';
-                status.textContent = offset + ' public members loaded.' + (socialReady ? ' · ' + followingIds.size + ' following.' : '');
+                status.textContent = offset + ' public members loaded.' + (socialReady ? ' · ' + socialCounts.following_count + ' following.' : '') + (socialReady && !stateReady ? ' · Follow status unavailable' : '');
 
                 if (page.has_more) {
                     const button = document.createElement('button');
@@ -208,7 +214,7 @@ async function loadCtipNetwork() {
                     const actorId = String(event.actor?.public_id || '');
                     const actorName = esc(event.actor?.name || actorId || 'CTIP MEMBER');
                     const eventType = esc(String(event.event_type || 'activity').replaceAll('_', ' ').toUpperCase());
-                    const passport = actorId ? '<a class="btn btn-outline" href="/id/' + encodeURIComponent(actorId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' : '';
+                    const passport = actorId ? '<a class="btn btn-outline" href="https://ctip-bot.onrender.com/id/' + encodeURIComponent(actorId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' : '';
                     return '<article class="track-card"><div class="track-author">' + eventType + ' · ' + actorName + '</div>' +
                         '<h3 class="track-title">' + esc(event.title || 'CTIP update') + '</h3><p>' + esc(event.description || '') + '</p>' +
                         '<time>' + esc(event.created_at || '') + '</time>' + passport + '</article>';
@@ -235,27 +241,32 @@ async function loadCtipNetwork() {
         form.hidden = true;
         let offset = 0;
         const pageSize = 25;
-        const heading = kind === 'followers' ? 'Followers' : 'Following';
-        const totalCount = kind === 'followers' ? socialCounts.followers_count : socialCounts.following_count;
+        const suggested = kind === 'recommended';
+        if (suggested && !socialReady) {
+            results.innerHTML = '<p class="empty-state">Sign in and link your CTIP account to see recommendations.</p>';
+            return;
+        }
+        const heading = suggested ? 'Recommended' : kind === 'followers' ? 'Followers' : 'Following';
+        const totalCount = suggested ? recommendations.length : kind === 'followers' ? socialCounts.followers_count : socialCounts.following_count;
         results.innerHTML = '<div class="section-head"><h2>' + heading + '</h2><span>' + totalCount + ' active members</span></div><div id="ctip-social-members-list"></div>';
         const list = document.getElementById('ctip-social-members-list');
         const loadNext = async () => {
             const more = results.querySelector('[data-social-members-more]');
             if (more) { more.disabled = true; more.textContent = 'LOADING…'; }
             try {
-                const page = await ctipSocialRequest('/members?kind=' + kind + '&limit=' + pageSize + '&offset=' + offset);
+                const page = suggested ? { items: recommendations } : await ctipSocialRequest('/members?kind=' + kind + '&limit=' + pageSize + '&offset=' + offset);
                 const members = page.items || [];
                 const cards = members.map(member => {
                     const publicId = String(member.public_id || '');
                     const isFollowing = Boolean(member.is_following);
                     const follow = socialReady
                         ? '<button class="btn btn-outline" type="button" data-social-member-follow="' + esc(publicId) + '" data-following="' + isFollowing + '">' +
-                            (isFollowing ? 'FOLLOWING · UNFOLLOW' : 'FOLLOW BACK') + '</button>'
+                            (isFollowing ? 'FOLLOWING · UNFOLLOW' : suggested ? 'FOLLOW' : 'FOLLOW BACK') + '</button>'
                         : '';
                     return '<article class="track-card network-member-card"><div class="track-author">' + esc((member.roles || []).join(' · ') || 'CTIP MEMBER') + '</div>' +
                         '<h3 class="track-title">' + esc(member.name || publicId) + '</h3><p class="member-bio">' + esc(member.bio || '') + '</p>' +
                         '<div class="member-id">' + esc(publicId) + '</div>' +
-                        '<a class="btn btn-outline" href="/id/' + encodeURIComponent(publicId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' + follow + '</article>';
+                        '<a class="btn btn-outline" href="https://ctip-bot.onrender.com/id/' + encodeURIComponent(publicId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' + follow + '</article>';
                 }).join('');
                 if (offset === 0) list.innerHTML = cards || '<p class="empty-state">No ' + heading.toLowerCase() + ' yet.</p>';
                 else if (cards) list.insertAdjacentHTML('beforeend', cards);
@@ -309,7 +320,7 @@ async function loadCtipNetwork() {
                 const items = page.items || [];
                 const cards = items.map(item => {
                     const actorId = String(item.actor?.public_id || '');
-                    const actor = actorId ? '<a class="btn btn-outline" href="/id/' + encodeURIComponent(actorId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' : '';
+                    const actor = actorId ? '<a class="btn btn-outline" href="https://ctip-bot.onrender.com/id/' + encodeURIComponent(actorId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' : '';
                     return '<article class="track-card"><div class="track-author">' + esc(String(item.notification_type || 'notification').replaceAll('_', ' ').toUpperCase()) + '</div>' +
                         '<h3 class="track-title">' + esc(item.title || 'CTIP notification') + '</h3><p>' + esc(item.body || '') + '</p>' +
                         '<time>' + esc(item.created_at || '') + '</time>' + actor +
@@ -341,37 +352,32 @@ async function loadCtipNetwork() {
         await loadNext();
     }
 
-    let tabs = document.getElementById('ctip-social-tabs');
-    if (!tabs) {
-        tabs = document.createElement('div');
-        tabs.id = 'ctip-social-tabs';
-        tabs.className = 'social-tabs';
-        tabs.innerHTML = '<button class="btn btn-fill" type="button" data-social-tab="discover">DISCOVER</button>' +
-            '<button class="btn btn-outline" type="button" data-social-tab="following">FOLLOWING</button>' +
-            '<button class="btn btn-outline" type="button" data-social-tab="followers">FOLLOWERS</button>' +
-            '<button class="btn btn-outline" type="button" data-social-tab="feed">FOLLOWING FEED</button>' +
-            '<button class="btn btn-outline" type="button" data-social-tab="notifications">NOTIFICATIONS</button>';
-        form.insertAdjacentElement('afterend', tabs);
-        tabs.addEventListener('click', async event => {
-            const button = event.target.closest('[data-social-tab]');
-            if (!button) return;
-            tabs.querySelectorAll('button').forEach(item => item.className = item === button ? 'btn btn-fill' : 'btn btn-outline');
-            form.hidden = button.dataset.socialTab !== 'discover';
-            if (button.dataset.socialTab === 'discover') await searchMembers();
-            if (button.dataset.socialTab === 'following') await showSocialMembers('following');
-            if (button.dataset.socialTab === 'followers') await showSocialMembers('followers');
-            if (button.dataset.socialTab === 'feed') await showFollowingFeed();
-            if (button.dataset.socialTab === 'notifications') await showNotifications();
-        });
-    }
+    document.getElementById('ctip-social-tabs')?.remove();
+    const tabs = document.createElement('div');
+    tabs.id = 'ctip-social-tabs';
+    tabs.className = 'social-tabs';
+    tabs.innerHTML = '<button class="btn btn-fill" type="button" data-social-tab="discover">DISCOVER</button>' +
+        '<button class="btn btn-outline" type="button" data-social-tab="recommended">RECOMMENDED</button>' +
+        '<button class="btn btn-outline" type="button" data-social-tab="following">FOLLOWING</button>' +
+        '<button class="btn btn-outline" type="button" data-social-tab="followers">FOLLOWERS</button>' +
+        '<button class="btn btn-outline" type="button" data-social-tab="feed">FOLLOWING FEED</button>' +
+        '<button class="btn btn-outline" type="button" data-social-tab="notifications">NOTIFICATIONS</button>';
+    form.insertAdjacentElement('afterend', tabs);
+    tabs.addEventListener('click', async event => {
+        const button = event.target.closest('[data-social-tab]');
+        if (!button) return;
+        tabs.querySelectorAll('button').forEach(item => item.className = item === button ? 'btn btn-fill' : 'btn btn-outline');
+        form.hidden = button.dataset.socialTab !== 'discover';
+        if (button.dataset.socialTab === 'discover') await searchMembers();
+        if (button.dataset.socialTab === 'recommended') await showSocialMembers('recommended');
+        if (button.dataset.socialTab === 'following') await showSocialMembers('following');
+        if (button.dataset.socialTab === 'followers') await showSocialMembers('followers');
+        if (button.dataset.socialTab === 'feed') await showFollowingFeed();
+        if (button.dataset.socialTab === 'notifications') await showNotifications();
+    });
 
-    if (!form.dataset.networkBound) {
-        form.addEventListener('submit', event => {
-            event.preventDefault();
-            searchMembers();
-        });
-        form.dataset.networkBound = 'true';
-    }
+    form.hidden = false;
+    form.onsubmit = event => { event.preventDefault(); searchMembers(); };
     await refreshSocial();
     await searchMembers();
 }

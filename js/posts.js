@@ -35,7 +35,7 @@ function renderPosts(posts, container, options = {}) {
     const media = window.safeMediaUrl;
     if (!posts.length) { container.innerHTML = '<p class="empty-state">ПОКА ТУТ ПУСТО...</p>'; return; }
     container.innerHTML = posts.map(post => {
-        const authorName = post.profiles?.username || 'ANON';
+        const authorName = String(post.profiles?.username || 'ANON').toUpperCase();
         const passportId = options.passportMap?.[post.user_id];
         const author = passportId
             ? `<a class="ctip-feed-author-link" href="https://ctip-bot.onrender.com/id/${encodeURIComponent(passportId)}" target="_blank" rel="noopener noreferrer">${esc(authorName)}</a>`
@@ -45,7 +45,7 @@ function renderPosts(posts, container, options = {}) {
         const audioUrl = media(post.track_url);
         const audio = audioUrl ? `<audio src="${esc(audioUrl)}" controls preload="none" aria-label="Audio: ${title}"></audio>` : '<p class="empty-state">Audio unavailable.</p>';
         const likeButton = options.showLike === false ? '' : `<button class="btn" type="button" onclick="toggleLike('${esc(post.id)}')">🔥 <span>${Number(post.likes_count) || 0}</span></button>`;
-        return `<article class="track-card"><div class="track-card-heading"><div><div class="track-author">ARTIST: ${author.toUpperCase()}</div><div class="track-title">${title.toUpperCase()}</div></div><time class="track-date">${date}</time></div>${audio}<div class="track-actions">${likeButton}</div></article>`;
+        return `<article class="track-card"><div class="track-card-heading"><div><div class="track-author">ARTIST: ${author}</div><div class="track-title">${esc(String(post.title || 'UNTITLED').toUpperCase())}</div></div><time class="track-date">${date}</time></div>${audio}<div class="track-actions">${likeButton}</div></article>`;
     }).join('');
 }
 
