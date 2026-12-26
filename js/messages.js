@@ -66,6 +66,130 @@
             finally { button.disabled = false; }
         });
     }
+    async function privateRequest(path, method = 'GET', body) {
+        const headers = {};
+        const { data: { session } } = await _supabase.auth.getSession();
+        if (!session?.access_token) throw Error('Sign in to CTIP first.');
+        headers.Authorization = 'Bearer ' + session.access_token;
+        const response = await fetch(CTIP_ACCOUNT_API + '/messages' + path, { method, headers, body, credentials:'same-origin', cache:'no-store' });
+        if (!response.ok) {
+            const text = await response.text();
+            throw Error(text.length < 200 && !text.startsWith('<') ? text : 'Could not complete this action.');
+        }
+        if (path.endsWith('/audio')) {
+            const blob = await response.blob();
+            if (!['audio/mpeg','audio/wav','audio/flac'].includes(blob.type)) throw Error('Audio unavailable.');
+            return blob;
+        }
+        return response.json();
+    }
+    function messageActions(row) {
+        const ref = esc(row.id);
+        const pin = typeof row.pinned === 'boolean' ?
+            '<button type="button" class="btn btn-outline" data-pin="' + ref + '" aria-pressed="' + row.pinned + '">' + (row.pinned ? 'Unpin' : 'Pin for me') + '</button>' : '';
+        const audio = row.audio ? '<button type="button" class="btn btn-outline" data-play-private="' + ref + '">Play audio · ' +
+            (Number(row.audio.size)/1048576).toFixed(2) + ' MiB</button>' : '';
+        return audio + pin;
+    }
+    function bindPrivate(chat, id, report) {
+        const base = '/conversations/' + encodeURIComponent(id);
+        const pins = chat.querySelector('[data-pins-list]');
+        const toggle = chat.querySelector('[data-pins-toggle]');
+        const form = chat.querySelector('form');
+        const file = form.querySelector('input[type=file]');
+        const remove = form.querySelector('[data-clear-audio]');
+        const caption = form.querySelector('textarea');
+        let revision = 0;
+        function selected() {
+            const item = file.files[0];
+            caption.required = !item;
+            remove.hidden = !item;
+            file.setCustomValidity(item && (!item.size || item.size > 20971520) ? 'Choose a non-empty file up to 20 MiB.' : '');
+            if (item) file.reportValidity();
+        }
+        file.onchange = selected;
+        remove.onclick = () => { file.value = ''; selected(); };
+        form.addEventListener('reset', () => { caption.required = true; remove.hidden = true; file.setCustomValidity(''); });
+        async function list(offset = 0) {
+            const token = ++revision;
+            const page = await privateRequest(base + '/pins?offset=' + offset);
+            if (!pins.isConnected || revision !== token) return;
+            if (!offset) pins.innerHTML = '';
+            pins.querySelector('[data-pin-next]')?.remove();
+            pins.insertAdjacentHTML('beforeend', page.items.map(row =>
+                '<article class="portfolio-item" style="overflow-wrap:anywhere;white-space:pre-wrap"><small>' +
+                (row.is_mine ? 'You' : 'Received') + ' · ' + esc(new Date(row.created_at).toLocaleString()) +
+                '</small><p>' + workCard(row.body) + '</p>' + messageActions(row) + '</article>').join('') ||
+                (offset ? '' : '<p>No personal pins in this chat.</p>'));
+            if (page.has_more) {
+                const next = document.createElement('button');
+                next.dataset.pinNext = '1';
+                next.className = 'btn btn-outline';
+                next.textContent = 'More pins';
+                next.onclick = () => list(offset + page.items.length).catch(e => report(e.message));
+                pins.appendChild(next);
+            }
+        }
+        toggle.onclick = () => {
+            pins.hidden = !pins.hidden;
+            toggle.setAttribute('aria-expanded', String(!pins.hidden));
+            if (!pins.hidden) list().catch(e => report(e.message));
+            else { ++revision; pins.innerHTML = ''; }
+        };
+        chat.onclick = async event => {
+            const button = event.target.closest('[data-pin],[data-play-private]');
+            if (!button) return;
+            const msg = button.dataset.pin || button.dataset.playPrivate;
+            const path = base + '/messages/' + encodeURIComponent(msg);
+            button.disabled = true;
+            try {
+                if (button.dataset.pin) {
+                    const method = button.getAttribute('aria-pressed') === 'true' ? 'DELETE' : 'POST';
+                    const result = await privateRequest(path + '/pin', method);
+                    if (!button.isConnected) return;
+                    chat.querySelectorAll('[data-pin]').forEach(other => {
+                        if (other.dataset.pin !== msg) return;
+                        other.setAttribute('aria-pressed',String(result.pinned));
+                        other.textContent = result.pinned ? 'Unpin' : 'Pin for me';
+                    });
+                    if (!pins.hidden) await list();
+                } else {
+                    const blob = await privateRequest(path + '/audio');
+                    if (!button.isConnected) return;
+                    const player = document.createElement('audio');
+                    player.controls = true;
+                    player.style.width = '100%';
+                    player.src = URL.createObjectURL(blob);
+                    button.replaceWith(player);
+                    const observer = new MutationObserver(() => {
+                        if (!player.isConnected) {
+                            observer.disconnect();
+                            player.pause();
+                            URL.revokeObjectURL(player.src);
+                            player.removeAttribute('src');
+                            player.load();
+                        }
+                    });
+                    observer.observe(document.body,{childList:true,subtree:true});
+                    player.play().catch(() => {});
+                }
+            } catch (error) { report(error.message); }
+            finally { button.disabled = false; }
+        };
+    }
+    async function sendPrivate(form, id, sendText, report) {
+        const message = form.elements.message.value.trim();
+        const file = form.querySelector('input[type=file]').files[0];
+        const path = '/conversations/' + encodeURIComponent(id) + '/messages';
+        if (!file && !message) throw Error('Write a message or attach audio.');
+        if (!file) return sendText(path, message);
+        const data = new FormData();
+        data.append('message',message);
+        data.append('audio',file);
+        report('Checking and uploading audio…');
+        await privateRequest(path, 'POST', data);
+        report('Audio sent.');
+    }
     async function renderHistory(history, id, peerName, get, mark, report) {
         const base = '/conversations/' + encodeURIComponent(id);
         const version = String(Number(history.dataset.version || 0) + 1);
@@ -79,7 +203,7 @@
                 if (!currentView()) return;
                 const cards = rows.map(row => '<article class="portfolio-item" style="overflow-wrap:anywhere;white-space:pre-wrap"><small>' +
                     esc(row.is_mine ? 'You' : peerName) + ' · ' + esc(new Date(row.created_at).toLocaleString()) +
-                    '</small><p>' + workCard(row.body) + '</p></article>').join('');
+                    '</small><p>' + workCard(row.body) + '</p>' + messageActions(row) + '</article>').join('');
                 if (button) button.remove();
                 if (!cursor) history.innerHTML = cards || '<p>No messages yet.</p>';
                 else history.insertAdjacentHTML('afterbegin', cards);
@@ -117,8 +241,9 @@
         status('');
         const chat = $('ctip-messages-chat');
         chat.hidden = false;
-        chat.innerHTML = '<button class="btn btn-outline" type="button" id="ctip-chat-back">BACK TO INBOX</button> <button class="btn btn-outline" type="button" id="ctip-chat-refresh">REFRESH</button><h4>' + esc(peerName) + '</h4><button class="btn btn-outline" type="button" id="ctip-chat-block">BLOCK MEMBER</button> <button class="btn btn-outline" type="button" id="ctip-chat-report">REPORT</button><div id="ctip-chat-history" class="request-list">Loading…</div><form id="ctip-chat-form" style="display:grid;gap:8px;margin-top:12px"><label>Share a public link<select data-share-kind style="width:100%"><option value="">Choose a source…</option><option value="mine">My beats</option><option value="store">Store previews</option><option value="portfolio">My public portfolio</option></select></label><select hidden data-share-items style="width:100%" aria-label="Add work to draft"></select><textarea name="message" rows="3" maxlength="4000" required placeholder="Write a message…"></textarea><button class="btn btn-fill">SEND</button></form>';
+        chat.innerHTML = '<button class="btn btn-outline" type="button" id="ctip-chat-back">BACK TO INBOX</button> <button class="btn btn-outline" type="button" id="ctip-chat-refresh">REFRESH</button><h4>' + esc(peerName) + '</h4><button class="btn btn-outline" type="button" id="ctip-chat-block">BLOCK MEMBER</button> <button class="btn btn-outline" type="button" id="ctip-chat-report">REPORT</button><button type="button" class="btn btn-outline" data-pins-toggle aria-expanded="false">My pins</button><div data-pins-list hidden></div><div id="ctip-chat-history" class="request-list">Loading…</div><form id="ctip-chat-form" style="display:grid;gap:8px;margin-top:12px"><label>Share a public link<select data-share-kind style="width:100%"><option value="">Choose a source…</option><option value="mine">My beats</option><option value="store">Store previews</option><option value="portfolio">My public portfolio</option></select></label><select hidden data-share-items style="width:100%" aria-label="Add work to draft"></select><textarea name="message" rows="3" maxlength="4000" required placeholder="Write a message…"></textarea><label>Attach audio · MP3, WAV, FLAC · 20 MiB max<input type="file" name="audio" style="max-width:100%" accept=".mp3,.wav,.flac"></label><button hidden class="btn btn-outline" type="button" data-clear-audio>Remove audio</button><button class="btn btn-fill">SEND</button></form>';
         bindSharing(chat, api, status);
+        bindPrivate(chat, conversationId, status);
         $('ctip-chat-refresh').onclick = loadChat;
         $('ctip-chat-back').onclick = () => showConversations();
         $('ctip-chat-block').addEventListener('click', async () => {
@@ -136,12 +261,10 @@
         loadChat();
         $('ctip-chat-form').addEventListener('submit', async e => {
             e.preventDefault();
-            const form = e.currentTarget, button = form.querySelector('button');
-            const message = form.elements.message.value.trim();
-            if (!message) return;
+            const form = e.currentTarget, button = form.querySelector('button:not([type=button])');
             button.disabled = true;
             try {
-                await api('/conversations/' + encodeURIComponent(conversationId) + '/messages', 'POST', {message});
+                await sendPrivate(form, conversationId, (path, message) => api(path, 'POST', {message}), status);
                 form.reset();
                 if (activeConversation === conversationId) await loadChat();
             }
