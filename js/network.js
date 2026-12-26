@@ -198,6 +198,19 @@ async function loadCtipNetwork() {
         await loadNext();
     }
 
+    function releaseCard(release) {
+        if (!release?.url) return '';
+        try {
+            const url = new URL(release.url);
+            if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) return '';
+            const href = esc(url.href);
+            if (release.audio && url.protocol === 'https:') {
+                return '<audio controls preload="none" style="width:100%;margin:12px 0" aria-label="Play release" src="' + href + '"></audio>';
+            }
+            return '<a class="btn btn-outline" target="_blank" rel="noopener noreferrer" href="' + href + '">Open release ↗</a>';
+        } catch (_) { return ''; }
+    }
+
     async function showFollowingFeed() {
         let offset = 0;
         const pageSize = 25;
@@ -217,7 +230,7 @@ async function loadCtipNetwork() {
                     const passport = actorId ? '<a class="btn btn-outline" href="https://ctip-bot.onrender.com/id/' + encodeURIComponent(actorId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' : '';
                     return '<article class="track-card"><div class="track-author">' + eventType + ' · ' + actorName + '</div>' +
                         '<h3 class="track-title">' + esc(event.title || 'CTIP update') + '</h3><p>' + esc(event.description || '') + '</p>' +
-                        '<time>' + esc(event.created_at || '') + '</time>' + passport + '</article>';
+                        releaseCard(event.release) + '<time>' + esc(event.created_at || '') + '</time>' + passport + '</article>';
                 }).join('');
                 if (offset === 0) list.innerHTML = cards || '<p class="empty-state">No public updates yet. Follow CTIP members to build your feed.</p>';
                 else if (cards) list.insertAdjacentHTML('beforeend', cards);
@@ -323,7 +336,7 @@ async function loadCtipNetwork() {
                     const actor = actorId ? '<a class="btn btn-outline" href="https://ctip-bot.onrender.com/id/' + encodeURIComponent(actorId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' : '';
                     return '<article class="track-card"><div class="track-author">' + esc(String(item.notification_type || 'notification').replaceAll('_', ' ').toUpperCase()) + '</div>' +
                         '<h3 class="track-title">' + esc(item.title || 'CTIP notification') + '</h3><p>' + esc(item.body || '') + '</p>' +
-                        '<time>' + esc(item.created_at || '') + '</time>' + actor +
+                        releaseCard(item.release) + '<time>' + esc(item.created_at || '') + '</time>' + actor +
                         (!item.read_at ? '<button class="btn btn-outline" type="button" data-notification-read="' + esc(item.id) + '">MARK AS READ</button>' : '') +
                         '</article>';
                 }).join('');
