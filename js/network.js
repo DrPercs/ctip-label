@@ -70,6 +70,19 @@ async function loadCtipNetwork() {
     let recommendedIds = new Set();
     let socialCounts = { followers_count: 0, following_count: 0 };
     let socialReady = false;
+    let viewer = '';
+    function messageButton(id) {
+        if (!socialReady || !id || id === viewer) return '';
+        return '<button class="btn btn-outline" type="button" data-message-to="' + esc(id) + '">MESSAGE</button>';
+    }
+    results.onclick = async event => {
+        const button = event.target.closest('[data-message-to]');
+        if (!button) return;
+        button.disabled = true;
+        try { await window.openCtipMessage(button.dataset.messageTo); }
+        catch (error) { status.textContent = error.message; button.textContent = 'MESSAGING UNAVAILABLE'; }
+        finally { button.disabled = false; }
+    };
     async function refreshSocial() {
         try {
             const data = await ctipSocialRequest('/overview');
@@ -80,6 +93,7 @@ async function loadCtipNetwork() {
             };
             recommendations = data.recommendations || [];
             recommendedIds = new Set((data.recommendations || []).map(member => String(member.public_id || '').toUpperCase()));
+            viewer = data.viewer_public_id;
             socialReady = true;
             status.textContent = data.followers_count + ' followers · Following ' + data.following_count + ' members.';
         } catch (error) {
@@ -151,7 +165,7 @@ async function loadCtipNetwork() {
                         (genres ? '<div class="member-role">GENRES · ' + esc(genres) + '</div>' : '') +
                         '<div class="member-id">' + publicId + '</div>' +
                         '<a class="btn btn-outline" href="' + passport + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' +
-                        follow + '</article>';
+                        follow + messageButton(member.public_id) + '</article>';
                 }).join('');
 
                 if (offset === 0) {
@@ -230,7 +244,7 @@ async function loadCtipNetwork() {
                     const passport = actorId ? '<a class="btn btn-outline" href="https://ctip-bot.onrender.com/id/' + encodeURIComponent(actorId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' : '';
                     return '<article class="track-card"><div class="track-author">' + eventType + ' · ' + actorName + '</div>' +
                         '<h3 class="track-title">' + esc(event.title || 'CTIP update') + '</h3><p>' + esc(event.description || '') + '</p>' +
-                        releaseCard(event.release) + '<time>' + esc(event.created_at || '') + '</time>' + passport + '</article>';
+                        releaseCard(event.release) + '<time>' + esc(event.created_at || '') + '</time>' + passport + messageButton(actorId) + '</article>';
                 }).join('');
                 if (offset === 0) list.innerHTML = cards || '<p class="empty-state">No public updates yet. Follow CTIP members to build your feed.</p>';
                 else if (cards) list.insertAdjacentHTML('beforeend', cards);
@@ -279,7 +293,7 @@ async function loadCtipNetwork() {
                     return '<article class="track-card network-member-card"><div class="track-author">' + esc((member.roles || []).join(' · ') || 'CTIP MEMBER') + '</div>' +
                         '<h3 class="track-title">' + esc(member.name || publicId) + '</h3><p class="member-bio">' + esc(member.bio || '') + '</p>' +
                         '<div class="member-id">' + esc(publicId) + '</div>' +
-                        '<a class="btn btn-outline" href="https://ctip-bot.onrender.com/id/' + encodeURIComponent(publicId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' + follow + '</article>';
+                        '<a class="btn btn-outline" href="https://ctip-bot.onrender.com/id/' + encodeURIComponent(publicId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' + follow + messageButton(member.public_id) + '</article>';
                 }).join('');
                 if (offset === 0) list.innerHTML = cards || '<p class="empty-state">No ' + heading.toLowerCase() + ' yet.</p>';
                 else if (cards) list.insertAdjacentHTML('beforeend', cards);
@@ -336,7 +350,7 @@ async function loadCtipNetwork() {
                     const actor = actorId ? '<a class="btn btn-outline" href="https://ctip-bot.onrender.com/id/' + encodeURIComponent(actorId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' : '';
                     return '<article class="track-card"><div class="track-author">' + esc(String(item.notification_type || 'notification').replaceAll('_', ' ').toUpperCase()) + '</div>' +
                         '<h3 class="track-title">' + esc(item.title || 'CTIP notification') + '</h3><p>' + esc(item.body || '') + '</p>' +
-                        releaseCard(item.release) + '<time>' + esc(item.created_at || '') + '</time>' + actor +
+                        releaseCard(item.release) + '<time>' + esc(item.created_at || '') + '</time>' + actor + (['message','message_request'].includes(item.notification_type) ? messageButton(actorId) : '') +
                         (!item.read_at ? '<button class="btn btn-outline" type="button" data-notification-read="' + esc(item.id) + '">MARK AS READ</button>' : '') +
                         '</article>';
                 }).join('');
