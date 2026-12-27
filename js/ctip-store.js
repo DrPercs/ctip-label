@@ -53,9 +53,17 @@ async function loadStoreAccount() {
     try {
         const account = await storeApi('/account');
         balance.textContent = '$' + Number(account.balance || 0).toFixed(2) + ' USD';
-        orders.innerHTML = account.orders?.length
-            ? account.orders.map(storeOrderCard).join('')
-            : '<p class="empty-state">YOU HAVE NO STORE ORDERS YET.</p>';
+        await mountMarket(orders, 'library', q => storeApi('/library?' + q), storeOrderCard, (card, order) => {
+            if (order.status !== 'completed') return;
+            const button = document.createElement('button');
+            button.className = 'market-action'; button.textContent = 'Download purchase';
+            button.onclick = async () => {
+                const {data:{session}} = await _supabase.auth.getSession();
+                if (session) await getPurchase(button, order, CTIP_STORE_API, {Authorization:'Bearer ' + session.access_token});
+                else alert('Sign in to download your purchase.');
+            };
+            card.appendChild(button);
+        });
     } catch (error) {
         balance.textContent = error.message || 'Could not load CTIP balance.';
         orders.textContent = 'Could not load your Store orders: ' + (error.message || 'Unknown error');
@@ -74,13 +82,16 @@ async function buyCtipBeat(beatId, licenseType, amount, button) {
             method: 'POST',
             body: JSON.stringify({ beat_id: beatId, license_type: licenseType })
         });
+        if (order.status !== 'pending' || order.license_type !== licenseType || Number(order.amount) !== Number(amount)) {
+            alert('Order details changed. Review your order before paying.');
+            return;
+        }
         await storeApi('/orders/' + encodeURIComponent(order.order_id) + '/pay', { method: 'POST' });
-        alert('Payment successful. Your funds are held securely until delivery approval.');
-        await loadStoreAccount();
+        alert('Payment successful. Your funds are held until delivery.');
     } catch (error) {
         alert(error.message || 'Could not complete the purchase.');
-        await loadStoreAccount();
     } finally {
+        await loadStoreAccount();
         if (button) { button.disabled = false; button.textContent = licenseType === 'lease' ? 'BUY LEASE' : 'BUY EXCLUSIVE'; }
     }
 }
@@ -89,7 +100,7 @@ async function payCtipStoreOrder(orderId, button) {
     if (button) { button.disabled = true; button.textContent = 'PAYING…'; }
     try {
         await storeApi('/orders/' + encodeURIComponent(orderId) + '/pay', { method: 'POST' });
-        alert('Payment successful. Your funds are held securely until delivery approval.');
+        alert('Payment successful. Your funds are held until delivery.');
         await loadStoreAccount();
     } catch (error) {
         alert(error.message || 'Could not complete payment.');
@@ -103,20 +114,14 @@ async function fetchCtipStore() {
     const container = document.getElementById('ctip-store-container');
     const status = document.getElementById('ctip-store-status');
     if (!container) return;
-    if (status) status.textContent = 'CONNECTING TO CTIP STORE…';
-    container.textContent = 'Loading releases…';
-    await loadStoreAccount();
-    try {
-        const response = await fetch(CTIP_PUBLIC_API + '/store', { cache: 'no-store' });
-        if (!response.ok) throw new Error('CTIP Store is temporarily unavailable.');
-        const beats = await response.json();
-        if (!Array.isArray(beats) || !beats.length) {
-            container.innerHTML = '<p class="empty-state">NO PUBLISHED RELEASES YET.</p>';
-            if (status) status.textContent = 'LIVE CTIP CATALOG';
-            return;
-        }
-        const esc = storeEscape;
-        container.innerHTML = beats.map(beat => {
+    if (status) status.textContent = 'Beats · Lease and Exclusive licenses';
+    void loadStoreAccount();
+    const esc = storeEscape;
+    await mountMarket(container, 'beats', async query => {
+        const res = await fetch(CTIP_PUBLIC_API + '/store?' + query, {cache:'no-store'});
+        if (!res.ok) throw Error(await res.text());
+        return res.json();
+    }, beat => {
             const id = encodeURIComponent(String(beat.id || ''));
             const title = esc(beat.title || 'Untitled');
             const artist = esc(beat.artist || 'CTIP Beatmaker');
@@ -127,7 +132,7 @@ async function fetchCtipStore() {
             const cover = beat.has_cover
                 ? '<img class="ctip-store-cover" src="' + CTIP_PUBLIC_API + '/cover/' + id + '" alt="Cover for ' + title + '" loading="lazy">'
                 : '<div class="ctip-store-cover ctip-store-cover-empty">CTIP</div>';
-            const preview = '<audio controls preload="none" src="' + CTIP_PUBLIC_API + '/preview/' + id + '"></audio>';
+            const preview = !beat.has_preview ? '' : '<audio controls preload="none" src="' + CTIP_PUBLIC_API + '/preview/' + id + '"></audio>';
             const actions = '<div class="ctip-store-buy-actions">' +
                 (lease ? '<button class="btn btn-outline" type="button" data-store-buy="' + id + '" data-store-license="lease" data-store-price="' + lease + '">BUY LEASE · $' + lease.toFixed(2) + '</button>' : '<span class="form-hint">LEASE UNAVAILABLE</span>') +
                 (exclusive ? '<button class="btn btn-fill" type="button" data-store-buy="' + id + '" data-store-license="exclusive" data-store-price="' + exclusive + '">BUY EXCLUSIVE · $' + exclusive.toFixed(2) + '</button>' : '<span class="form-hint">EXCLUSIVE UNAVAILABLE</span>') +
@@ -137,17 +142,11 @@ async function fetchCtipStore() {
                 '<div class="track-author">' + artist + '</div>' +
                 '<h3 class="track-title">' + title + '</h3>' +
                 '<div class="request-meta"><span>' + genre + '</span><span>' + bpm + '</span></div>' +
-                preview +
+                '<p class="form-hint">' + esc([beat.key,...(beat.tags || [])].filter(Boolean).join(' · ')) + '</p>' + preview +
                 '<div class="ctip-store-prices"><span>LEASE · $' + (lease ? lease.toFixed(2) : '—') + '</span><span>EXCLUSIVE · $' + (exclusive ? exclusive.toFixed(2) : '—') + '</span></div>' +
                 actions +
                 '</article>';
-        }).join('');
-        if (status) status.textContent = beats.length + ' PUBLIC RELEASES · LIVE FROM CTIP';
-    } catch (error) {
-        console.error('CTIP Store load failed:', error);
-        container.textContent = error.message || 'Could not load CTIP Store.';
-        if (status) status.textContent = 'CONNECTION ERROR';
-    }
+    });
 }
 
 document.addEventListener('click', event => {

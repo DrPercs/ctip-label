@@ -15,26 +15,28 @@ async function loadEngineering(){
  const servicesBox=document.getElementById('engineering-services-container');
  const ordersBox=document.getElementById('engineering-orders-container');
  if(!servicesBox||!ordersBox)return;
+ const form=document.getElementById('engineering-service-form');
+ if(form)void serviceManager(form,engineeringApi);
+ if(form&&!form.dataset.bound){form.dataset.bound='1';form.addEventListener('submit',saveEngineeringService);}
  servicesBox.innerHTML='<p class="empty-state">LOADING ENGINEERS…</p>';
  ordersBox.innerHTML='<p class="empty-state">SIGN IN AND LINK YOUR CTIP ACCOUNT TO VIEW ORDERS.</p>';
  try{
-  const services=await engineeringApi('/services');
-  servicesBox.innerHTML=services.map(s=>'<article class="track-card"><div class="request-meta"><small>'+engineeringEsc(s.engineer?.ctip_id||'CTIP MEMBER')+'</small><small>'+engineeringEsc(s.pricing_mode.toUpperCase())+'</small></div><h3>'+engineeringEsc(s.engineer?.name||'CTIP Engineer')+'</h3><h4>'+engineeringEsc(s.service_type.replaceAll('_',' ').toUpperCase())+'</h4><p>'+engineeringEsc(s.description||'No description provided.')+'</p><p class="form-hint">'+(s.fixed_price!=null?'$'+engineeringEsc(s.fixed_price)+' USD':'Custom quote')+'</p><button class="btn btn-fill" data-eng-order="'+engineeringEsc(s.id)+'">REQUEST SERVICE</button></article>').join('')||'<p class="empty-state">NO ENGINEERING SERVICES PUBLISHED YET.</p>';
-  servicesBox.querySelectorAll('[data-eng-order]').forEach(b=>b.addEventListener('click',()=>openEngineeringOrder(b.dataset.engOrder)));
+  void mountMarket(servicesBox,'services',q=>engineeringApi('/services?'+q),s=>'<article class="track-card"><div class="request-meta"><small>'+engineeringEsc(s.engineer?.ctip_id||'CTIP MEMBER')+'</small><small>'+engineeringEsc(s.pricing_mode.toUpperCase())+'</small></div><h3>'+engineeringEsc(s.engineer?.name||'CTIP Engineer')+'</h3><h4>'+engineeringEsc(s.service_type.replaceAll('_',' ').toUpperCase())+'</h4><p>'+engineeringEsc(s.description||'No description provided.')+'</p><p class="form-hint">'+(s.fixed_price!=null?'$'+engineeringEsc(s.fixed_price)+' USD':'Custom quote')+'</p><button class="btn btn-fill" data-eng-order="'+engineeringEsc(s.id)+'">REQUEST SERVICE</button></article>', (card,s)=>{
+    card.querySelector('[data-eng-order]').onclick=()=>openEngineeringOrder(s.id);
+  });
  }catch(e){servicesBox.innerHTML='<p class="empty-state">'+engineeringEsc(e.message)+'</p>';}
  try{
   const orders=await engineeringApi('/orders');
   ordersBox.innerHTML=orders.map(o=>'<article class="track-card"><div class="request-meta"><small>'+engineeringEsc(o.is_artist?'ARTIST ORDER':'ENGINEER ORDER')+'</small><small>'+engineeringEsc(o.status.toUpperCase())+'</small></div><h3>'+engineeringEsc(o.service_type.replaceAll('_',' ').toUpperCase())+'</h3><p>'+engineeringEsc(o.brief)+'</p><p class="form-hint">'+(o.proposed_price!=null?'$'+engineeringEsc(o.proposed_price)+' '+engineeringEsc(o.currency||'USD'):'QUOTE PENDING')+'</p><button class="btn btn-outline" data-eng-manage="'+engineeringEsc(o.id)+'">MANAGE ORDER</button></article>').join('')||'<p class="empty-state">NO ENGINEERING ORDERS YET.</p>';
   ordersBox.querySelectorAll('[data-eng-manage]').forEach(b=>b.addEventListener('click',()=>openEngineeringOrderDetails(b.dataset.engManage)));
  }catch(e){ordersBox.innerHTML='<p class="empty-state">'+engineeringEsc(e.message)+'</p>';}
- const form=document.getElementById('engineering-service-form');
- if(form&&!form.dataset.bound){form.dataset.bound='1';form.addEventListener('submit',saveEngineeringService);}
+
 }
 async function saveEngineeringService(e){
  e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;
  const b=form.querySelector('button[type="submit"]');b.disabled=true;b.textContent='SAVING…';
  const d=Object.fromEntries(new FormData(form).entries());
- try{await engineeringApi('/services',{method:'POST',body:JSON.stringify({...d,fixed_price:d.pricing_mode==='quote'?null:d.fixed_price})});alert('Engineering service saved.');await loadEngineering();}
+ try{await engineeringApi('/services',{method:'POST',body:JSON.stringify({...d,is_active:d.is_active!=='false',fixed_price:d.pricing_mode==='quote'?null:d.fixed_price})});alert('Engineering service saved.');await loadEngineering();}
  catch(x){alert(x.message);}finally{b.disabled=false;b.textContent='PUBLISH / UPDATE SERVICE';}
 }
 function openEngineeringOrder(serviceId){
