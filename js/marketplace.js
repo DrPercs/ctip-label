@@ -72,6 +72,9 @@ function mountMarket(root, kind, get, render, activate) {
                 }
                 if (activate) activate(card, item);
             });
+            const added=Array.from(grid.children).slice(start);
+            if(library)page.items.forEach((x,i)=>marketReview(added[i],'product','beat',x));
+            else void marketCardExtras(service?'service':'product',service?'engineering':'beat',page.items,added);
             offset = page.next_offset;
             more.hidden = !page.has_more;
             more.textContent = 'Load more';
@@ -140,8 +143,8 @@ function mountCategories(legacy, kind, mini = false) {
         {loops:'Loops',samples:'Samples',drum_kits:'Drum kits',presets:'Presets',projects:'Project files',resources:'Resources',bundles:'Bundles'} :
         {audio:'Audio',design:'Design',video:'Video',media:'Media',promotion:'Promotion',management:'Management',studio:'Studio',events:'Live & events'};
     const labels = product ?
-        {legacy:'Beats',catalog:'Packs',history:'My downloads',sales:'Sales',mine:'My packs',publish:'+ Publish pack'} :
-        {legacy:'Mix & master',catalog:'Creative services',history:'Sent briefs',inbox:'Received briefs',mine:'My listings',publish:'+ Offer service'};
+        {legacy:'Beats',catalog:'Packs',history:'My downloads',sales:'Sales',mine:'My packs',stats:'Seller stats',publish:'+ Publish pack'} :
+        {legacy:'Mix & master',catalog:'Creative services',history:'Sent briefs',inbox:'Received briefs',mine:'My listings',stats:'Seller stats',publish:'+ Offer service'};
     const base = (mini ? '/miniapp/api' : 'https://ctip-bot.onrender.com/api/ctip')+'/market/'+kind+'/';
     const esc = value => String(value??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
     const options = Object.entries(categories).map(([v,label])=>'<option value="'+v+'">'+label+'</option>').join('');
@@ -195,6 +198,7 @@ function mountCategories(legacy, kind, mini = false) {
         }
         return path.startsWith('file?') ? res.blob() : res.json();
     }
+    const uploads='<label>Cover · JPG, PNG or WebP up to 4 MB<input type="file" name="cover" accept=".jpg,.jpeg,.png,.webp"></label><label>Public audio preview · MP3 up to 8 MB<input type="file" name="preview" accept=".mp3,audio/mpeg"></label><p>Optional. Anyone can save your preview. Upload a short demo, not the full product.</p>';
     function draw(tab, notice=''){
         const ticket=++revision;
         for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.panel===tab));
@@ -212,11 +216,21 @@ function mountCategories(legacy, kind, mini = false) {
             out.textContent='Working…';
             try{await fn();}catch(e){out.textContent=e.message;}finally{btn.disabled=false;}
         }
+        if(tab==='stats'){
+            say('Loading your statistics…');
+            api('stats').then(page=>{
+                if(ticket!==revision)return;
+                say('Your completed orders · all time · test credits only. Pending orders and refunds excluded.');
+                marketStats(items,page.items,product);
+            }).catch(err=>say(err.message));
+            return;
+        }
         if(tab==='publish'){
             const form=document.createElement('form');
             form.className='ms-publish';
             form.innerHTML=`<small>${product?'Store · Digital pack':'Services · Fixed or custom rate'}</small>
               <label>Category<select required name="category">${options}</select></label>
+              ${uploads}
               <label>Price · CTIP test credits<input name="price" type="number" min="0.01" max="100000" step="0.01" placeholder="${product?'Leave blank for free':'Leave blank for custom quote'}"></label>
               <p>${product?'Leave blank for a free download. Paid packs unlock immediately.':'Leave blank to quote each brief. Deliver a ZIP up to 20 MB. Credits are held until approval.'} Test credits only. No cash value.</p>
               <label>Title<input required maxlength="120" name="title" placeholder="${product?'Midnight drum kit':'Cover art for a single'}"></label>
@@ -252,6 +266,18 @@ function mountCategories(legacy, kind, mini = false) {
                 b.onclick=()=>run(b,fn,out);buttons.append(b);
             }
             if(tab==='mine'){
+                const editor=document.createElement('details');
+                editor.innerHTML='<summary>Update cover or preview</summary><form>'+uploads+'<label class="ms-check"><input name="rights" required type="checkbox" value="yes"> I have the rights to publish these files.</label><button type="submit">Update media</button></form>';
+                const edit=editor.querySelector('form');
+                edit.onsubmit=e=>{
+                    e.preventDefault();
+                    const data=new FormData(edit);data.set('id',x.id);
+                    run(edit.querySelector('button'),async()=>{
+                        await api('media',data);
+                        if(ticket===revision)draw('mine','Updated. Unselected files were kept.');
+                    },out);
+                };
+                buttons.append(editor);
                 const paused=x.status!=='published';
                 button(paused?'Publish':'Pause',async()=>{
                     await api('visibility',{id:x.id,status:paused?'published':'paused'});
@@ -340,6 +366,7 @@ function mountCategories(legacy, kind, mini = false) {
                     });
                 }
             }
+            if(tab==='history')marketReview(el,kind,kind,x);
             items.append(el);
         }
         let start=0,params='',seq=0;
@@ -353,7 +380,9 @@ function mountCategories(legacy, kind, mini = false) {
             try{
                 const page=await api((browse?tab:'history')+'?view='+tab+'&offset='+start+'&'+params);
                 if(ticket!==revision||current!==seq)return;
+                const startIndex=items.children.length;
                 page.items.forEach(card);
+                if(browse)void marketCardExtras(kind,kind,page.items,Array.from(items.children).slice(startIndex));
                 start+=12;more.hidden=!page.more;more.textContent='Load more';
                 say(notice||(!items.children.length?'No listings or requests here yet.':''));
                 notice='';
@@ -370,4 +399,139 @@ function mountCategories(legacy, kind, mini = false) {
         button.onclick=()=>draw(key);nav.append(button);
     }
     draw('legacy');
+}
+
+function marketBase(kind){
+    return (typeof miniMarket==='function'?'/miniapp/api':'https://ctip-bot.onrender.com/api/ctip')+'/market/'+kind+'/';
+}
+function marketNode(tag,text,cls){
+    const node=document.createElement(tag);
+    if(text!=null)node.textContent=text;
+    if(cls)node.className=cls;
+    return node;
+}
+function ensureCardStyles(){
+    if(document.getElementById('ctip-card-styles'))return;
+    const style=marketNode('style');
+    style.id='ctip-card-styles';
+    style.textContent=`
+    .ct-feedback{margin:14px 0;text-align:left;overflow-wrap:anywhere;line-height:1.55;color:#e5e5e8;font-size:14px}
+    .ct-feedback summary{cursor:pointer;color:#eee;font-size:14px;font-weight:600;list-style-position:inside}
+    .ct-feedback summary:focus-visible,.ct-feedback a:focus-visible{outline:2px solid #ff5465}
+    .ct-feedback a{display:block;color:#ff8895;text-decoration:underline;padding:4px 0}
+    .ct-feedback p{white-space:pre-wrap;margin:8px 0}
+    .ct-feedback article,.ct-feedback blockquote{margin:10px 0;padding:12px;background:#1a1b20;border-left:2px solid #d83045;border-radius:4px 10px 10px 4px}
+    .ct-feedback form{display:grid;gap:10px;margin-top:12px}
+    .ct-feedback :is(select,textarea,button){border:1px solid #44444c;background:#202025;color:white;padding:11px;width:100%;border-radius:8px;box-sizing:border-box;font:inherit}
+    .ct-feedback button{background:#b91d32;cursor:pointer}
+    .ct-cover{display:block;width:100%;aspect-ratio:16/10;object-fit:contain;background:#09090b;border-radius:10px;margin:0 0 16px}
+    .ct-preview{display:block;width:100%;margin:12px 0}
+    .ct-score{color:#ffb5bd;font-size:13px;font-weight:bold}
+    .ct-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr));gap:10px;margin-top:12px}
+    .ct-stats div{padding:12px;border:1px solid #37373b;border-radius:9px;color:#bbb;font-size:12px}
+    .ct-stats strong{display:block;color:white;font-size:20px;overflow-wrap:anywhere}
+    `;
+    document.head.append(style);
+}
+function marketReview(el,kind,source,order){
+    if(!el||order.status!=='completed')return;
+    ensureCardStyles();
+    const box=marketNode('details',null,'ct-feedback'),title=marketNode('summary','Rate this order');
+    const form=marketNode('form');
+    form.innerHTML='<label>Rating<select required name="stars"><option value="">Choose 1–5 stars</option><option value="5">★★★★★ · 5</option><option value="4">★★★★ · 4</option><option value="3">★★★ · 3</option><option value="2">★★ · 2</option><option value="1">★ · 1</option></select></label><label>Public review · optional<textarea name="comment" rows="3" maxlength="600" placeholder="How was your experience?"></textarea></label><span>One rating per listing. Your name is hidden. Keep personal details private.</span><button type="submit">Publish review</button><div role="status"></div>';
+    form.onsubmit=async e=>{
+        e.preventDefault();
+        const btn=form.querySelector('button'),msg=form.lastElementChild;
+        btn.disabled=true;
+        try{
+            const headers={'Content-Type':'application/json'},mini=typeof miniMarket==='function';
+            if(mini)await ensureSession();
+            else{
+                const {data:{session}}=await _supabase.auth.getSession();
+                if(!session)throw Error('Sign in to review this order.');
+                headers.Authorization='Bearer '+session.access_token;
+            }
+            const result=await fetch(marketBase(kind)+'review',{method:'POST',headers,credentials:mini?'same-origin':'omit',
+                body:JSON.stringify({id:order.id,source,stars:Number(form.elements.stars.value),comment:form.elements.comment.value})});
+            if(!result.ok)throw Error(result.status===409?'Already reviewed or no eligible completed purchase.':'Review could not be saved.');
+            form.remove();title.textContent='Review published';box.open=false;
+        }catch(error){msg.textContent=error.message;btn.disabled=false;}
+    };
+    box.append(title,form);el.append(box);
+}
+async function marketCardExtras(kind,source,rows,nodes){
+    if(!rows.length||typeof document==='undefined')return;
+    ensureCardStyles();
+    const url=marketBase(kind), prefix='?source='+source+'&';
+    async function read(route){
+        const res=await fetch(url+route,{cache:'no-store',credentials:'omit'});
+        if(!res.ok)throw Error('Details unavailable');
+        return res.json();
+    }
+    let payload;
+    try{payload=await read('cards'+prefix+'ids='+rows.map(x=>encodeURIComponent(x.id)).join(','));}
+    catch(_){return;}
+    const extras=new Map(payload.items.map(x=>[x.id,x]));
+    rows.forEach((row,i)=>{
+        const x=extras.get(row.id),el=nodes[i];
+        if(!x||!el?.isConnected)return;
+        const ref=prefix+'id='+encodeURIComponent(row.id);
+        const box=marketNode('div',null,'ct-feedback');
+        if(x.cover){
+            const img=marketNode('img',null,'ct-cover');
+            img.alt=row.title||'Cover';img.loading='lazy';img.src=url+'cover'+ref;
+            img.onerror=()=>img.remove();el.prepend(img);
+        }
+        if(x.preview){
+            const audio=marketNode('audio',null,'ct-preview');
+            audio.controls=true;audio.preload='none';audio.src=url+'preview'+ref;
+            audio.setAttribute('aria-label','Audio preview');box.append(audio);
+        }
+        const count=Number(x.reviews)||0;
+        box.append(marketNode('div',count?'★ '+Number(x.rating).toFixed(1)+' / 5 · '+count+(count===1?' rating':' ratings'):'No ratings yet','ct-score'));
+        if(source===kind&&/^CTIP-[A-Z0-9]{6,20}$/.test(x.creator)){
+            const a=marketNode('a','Creator passport ↗');a.href='https://ctip-bot.onrender.com/id/'+encodeURIComponent(x.creator);
+            a.target='_blank';a.rel='noopener noreferrer';box.append(a);
+        }
+        if(kind==='service'||count){
+            const details=marketNode('details'),more=marketNode('button','Load more'),body=marketNode('div');
+            more.type='button';more.hidden=true;
+            details.append(marketNode('summary',kind==='service'?'Portfolio & reviews':'Read reviews'),body,more);
+            let start=0,loaded=false;
+            async function next(){
+                more.disabled=true;more.textContent='Loading…';more.hidden=false;
+                try{
+                    const page=await read('details'+ref+'&offset='+start);
+                    for(const work of page.portfolio){
+                        const link=marketNode('a',work.title+' ↗');link.href=work.url;
+                        link.rel='noopener noreferrer nofollow';link.target='_blank';body.append(link);
+                    }
+                    if(!start&&!page.portfolio.length&&kind==='service')body.append(marketNode('p','No public portfolio items yet.'));
+                    for(const r of page.reviews){
+                        const quote=marketNode('blockquote');
+                        quote.append(marketNode('strong','★ '+r.stars+' · Completed order · '+new Date(r.created_at).toLocaleDateString()));
+                        if(r.comment)quote.append(marketNode('p',r.comment));
+                        body.append(quote);
+                    }
+                    start+=page.reviews.length;loaded=true;more.hidden=!page.more;more.textContent='More reviews';
+                }catch(_){more.textContent='Retry';}finally{more.disabled=false;}
+            }
+            details.ontoggle=()=>{if(details.open&&!loaded&&!more.disabled)next();};
+            more.onclick=next;box.append(details);
+        }
+        if(source===kind)el.querySelector('.ms-controls').before(box);else el.append(box);
+    });
+}
+function marketStats(parent,items,product){
+    ensureCardStyles();
+    for(const source of product?['product','beat']:['service','engineering']){
+        const x=items.find(r=>r.source===source)||{};
+        const block=marketNode('article');
+        block.append(marketNode('small',({product:'Packs',beat:'Beats',service:'Creative services',engineering:'Mix & master'})[source]));
+        const grid=marketNode('div',null,'ct-stats');
+        for(const [name,value] of [['Paid orders',x.paid||0],['Free orders',x.free||0],['Customers',x.customers||0],['Completed · test credits',Number(x.credits||0).toFixed(2)],['Ratings',x.reviews||0],['Average',x.rating?'★ '+Number(x.rating).toFixed(1):'—']]){
+            const tile=marketNode('div',name);tile.prepend(marketNode('strong',value));grid.append(tile);
+        }
+        block.append(grid);parent.append(block);
+    }
 }

@@ -29,6 +29,7 @@ async function loadEngineering(){
  try{
   const orders=await engineeringApi('/orders');
   ordersBox.innerHTML=orders.map(o=>'<article class="track-card"><div class="request-meta"><small>'+engineeringEsc(o.is_artist?'ARTIST ORDER':'ENGINEER ORDER')+'</small><small>'+engineeringEsc(o.status.toUpperCase())+'</small></div><h3>'+engineeringEsc(o.service_type.replaceAll('_',' ').toUpperCase())+'</h3><p>'+engineeringEsc(o.brief)+'</p><p class="form-hint">'+(o.proposed_price!=null?'$'+engineeringEsc(o.proposed_price)+' '+engineeringEsc(o.currency||'USD'):'QUOTE PENDING')+'</p><button class="btn btn-outline" data-eng-manage="'+engineeringEsc(o.id)+'">MANAGE ORDER</button></article>').join('')||'<p class="empty-state">NO ENGINEERING ORDERS YET.</p>';
+  orders.forEach((o,i)=>{if(o.is_artist&&o.service_id)marketReview(ordersBox.children[i],'service','engineering',o);});
   ordersBox.querySelectorAll('[data-eng-manage]').forEach(b=>b.addEventListener('click',()=>openEngineeringOrderDetails(b.dataset.engManage)));
  }catch(e){ordersBox.innerHTML='<p class="empty-state">'+engineeringEsc(e.message)+'</p>';}
 
