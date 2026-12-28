@@ -136,13 +136,15 @@ async function getPurchase(button, order, url, headers) {
 }
 
 // Category navigation shared by the website and Telegram.
-function mountCategories(legacy, kind, mini = false) {
+function mountCategories(legacy, kind, mini = false, studioTab = '') {
     if (!legacy) return;
     const product = kind === 'product';
     const categories = product ?
         {loops:'Loops',samples:'Samples',drum_kits:'Drum kits',presets:'Presets',projects:'Project files',resources:'Resources',bundles:'Bundles'} :
         {audio:'Audio',design:'Design',video:'Video',media:'Media',promotion:'Promotion',management:'Management',studio:'Studio',events:'Live & events'};
-    const labels = product ?
+    const labels = studioTab ? (product ?
+        {mine:'My packs',sales:'Sales',publish:'+ Publish pack'} :
+        {mine:'My services',inbox:'Received briefs',publish:'+ Offer service'}) : product ?
         {legacy:'Beats',catalog:'Packs',history:'My downloads',sales:'Sales',mine:'My packs',stats:'Seller stats',publish:'+ Publish pack'} :
         {legacy:'Mix & master',catalog:'Creative services',history:'Sent briefs',inbox:'Received briefs',mine:'My listings',stats:'Seller stats',publish:'+ Offer service'};
     const base = (mini ? '/miniapp/api' : 'https://ctip-bot.onrender.com/api/ctip')+'/market/'+kind+'/';
@@ -176,7 +178,7 @@ function mountCategories(legacy, kind, mini = false) {
 </style><div class="ms-nav"></div><div class="ms-view"></div>`;
     legacy.before(root);
     const nav=root.querySelector('.ms-nav'), view=root.querySelector('.ms-view');
-    let revision=0;
+    let revision=0,activeOnly=studioTab==='active';
     async function api(path,body) {
         const headers={};
         if(!path.startsWith('catalog?')){
@@ -210,6 +212,11 @@ function mountCategories(legacy, kind, mini = false) {
         view.innerHTML=(browse?`<form class="ms-filter"><label>Title<input type="search" name="q" maxlength="80" placeholder="Search by title"></label><label>Category<select name="category"><option value="">All categories</option>${options}</select></label><button type="submit">Search</button></form>`:'')+
             '<div role="status"></div><div class="ms-items"></div><button hidden type="button">Load more</button>';
         const state=view.querySelector('[role=status]'),items=view.querySelector('.ms-items'),more=view.lastElementChild;
+        if(studioTab&&tab==='inbox'){
+            const toggle=marketNode('button',activeOnly?'Show all briefs':'Needs action only');
+            toggle.onclick=()=>{activeOnly=!activeOnly;draw('inbox')};
+            view.prepend(toggle);
+        }
         const say=message=>{state.textContent=message;};
         async function run(btn,fn,out=state){
             btn.disabled=true;
@@ -378,7 +385,7 @@ function mountCategories(legacy, kind, mini = false) {
             }
             more.disabled=true;say('Loading…');
             try{
-                const page=await api((browse?tab:'history')+'?view='+tab+'&offset='+start+'&'+params);
+                const page=await api((browse?tab:'history')+'?view='+tab+(activeOnly&&tab==='inbox'?'&active=1':'')+'&offset='+start+'&'+params);
                 if(ticket!==revision||current!==seq)return;
                 const startIndex=items.children.length;
                 page.items.forEach(card);
@@ -398,7 +405,7 @@ function mountCategories(legacy, kind, mini = false) {
         button.type='button';button.textContent=label;button.dataset.panel=key;
         button.onclick=()=>draw(key);nav.append(button);
     }
-    draw('legacy');
+    draw(activeOnly?'inbox':studioTab||'legacy');
 }
 
 function marketBase(kind){
@@ -534,4 +541,182 @@ function marketStats(parent,items,product){
         }
         block.append(grid);parent.append(block);
     }
+}
+
+function mountSellerStudio(root,mini=false){
+    const el=marketNode;
+    const shell=el('section',null,'seller-studio');
+    shell.innerHTML=`<style>
+.seller-studio{color:#fafafa;max-width:1120px;margin:18px auto;text-align:left;overflow-wrap:anywhere}
+.seller-studio .ss-row{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0}
+.seller-studio button{cursor:pointer;background:#202024;border:1px solid #444;color:white;font:inherit;border-radius:10px;padding:10px 13px;width:auto}
+.seller-studio button[aria-pressed=true],.seller-studio button:hover{background:#b91d32;border-color:#da3548}
+.seller-studio .ss-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(345px,100%),1fr));gap:12px}
+.seller-studio article,.seller-studio .member,.seller-studio details{background:#141416;border:1px solid #303036;border-radius:14px;padding:16px;min-width:0;margin:10px 0}
+.seller-studio :is(input,textarea,select){max-width:100%;box-sizing:border-box;padding:10px;color:white;background:#202024;border:1px solid #555;border-radius:8px}
+.seller-studio [hidden]{display:none!important}.seller-studio form{display:grid;gap:9px;min-width:0}
+.seller-studio form :is(input:not([type=checkbox]),textarea,select){width:100%}
+.seller-studio small{color:#ff909c}.seller-studio summary{cursor:pointer}.seller-studio p{margin:10px 0}
+</style><small>CTIP / MARKETPLACE</small><h2>Seller Studio</h2><div class="ss-row"></div><div></div>`;
+    root.replaceChildren(shell);
+    const nav=shell.querySelector('.ss-row'),host=shell.lastElementChild;
+    const tabs={home:'Overview',product:'Packs',service:'Services',orders:'Orders',beat:'Beats',mix:'Mix & master',feedback:'Reviews'};
+    function button(parent,title,fn){
+        const b=el('button',title);b.type='button';b.onclick=fn;parent.append(b);return b;
+    }
+    async function sellerFetch(path,options={}){
+        const headers={...options.headers};
+        if(mini)await ensureSession();
+        else{
+            const {data:{session}}=await _supabase.auth.getSession();
+            if(!session)throw Error('Sign in and link your CTIP account to open Seller Studio.');
+            headers.Authorization='Bearer '+session.access_token;
+        }
+        const base=mini?'/miniapp/api/':'https://ctip-bot.onrender.com/api/ctip/';
+        const res=await fetch(base+path,{...options,headers,cache:'no-store',credentials:mini?'same-origin':'omit'});
+        if(!res.ok)throw Error(res.status>=500?'Could not load Seller Studio. Try again.':(await res.text()).slice(0,200)||'Request failed');
+        return res;
+    }
+    async function read(path){return (await sellerFetch('market/product/'+path)).json();}
+    async function draw(tab,sub='mine'){
+        if(!shell.isConnected)return;
+        for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.tab===tab));
+        const panel=el('div','Loading…');host.replaceChildren(panel);
+        try{
+            if(tab==='home'){
+                const {tasks,totals}=await read('overview');
+                const actions=el('div',null,'ss-row'),grid=el('div',null,'ss-grid');
+                panel.replaceChildren(el('h3','Open orders'),actions,el('p','Open disputes · '+count(tasks.disputes)),el('h3','Completed orders · all time'),grid);
+                function count(n){return n===100?'100+':n}
+                button(actions,'Service briefs · '+count(tasks.briefs),()=>draw('service','active'));
+                button(actions,'Engineering · '+count(tasks.mixing),()=>draw('mix'));
+                button(actions,'Paid beats · '+count(tasks.beats),()=>draw('beat','orders'));
+                marketStats(grid,totals,true);marketStats(grid,totals,false);
+            }else if(tab==='orders'){
+                const row=el('div',null,'ss-row');panel.replaceChildren(row);
+                for(const [label,dest,view] of [['Pack sales','product','sales'],['Received briefs','service','inbox'],['Beat orders','beat','orders'],['Engineering orders','mix']])
+                    button(row,label,()=>draw(dest,view));
+            }else if(tab==='product'||tab==='service'){
+                const legacy=el('div');panel.replaceChildren(legacy);mountCategories(legacy,tab,mini,sub);
+            }else if(tab==='beat')await sellerBeats(panel,sellerFetch,sub==='orders');
+            else if(tab==='mix')await mixing(panel);
+            else{
+                const filter=el('select'),list=el('div');filter.setAttribute('aria-label','Review category');
+                for(const [key,name] of Object.entries({'':'All reviews',product:'Packs',service:'Services',beat:'Beats',engineering:'Mix & master'}))filter.add(new Option(name,key));
+                panel.replaceChildren(filter,list);
+                const more=button(panel,'Load more',()=>load(false));
+                async function load(reset){
+                    more.disabled=filter.disabled=true;
+                    if(reset)list.replaceChildren();
+                    const offset=list.children.length;
+                    try{
+                        const page=await read('feedback?source='+filter.value+'&offset='+offset);
+                        for(const item of page.items){
+                            const card=el('article');
+                            card.append(el('small',item.stars+' / 5 ★ · '+item.source+' · '+new Date(item.created_at).toLocaleDateString()),el('h3',item.title),el('p',item.comment||'Rating only'));
+                            list.append(card);
+                        }
+                        if(!offset&&!page.items.length)list.append(el('p','No verified reviews yet.'));
+                        more.hidden=!page.more;
+                    }catch(e){if(panel.isConnected)alert(e.message)}
+                    finally{more.disabled=filter.disabled=false}
+                }
+                filter.onchange=()=>load(true);await load(true);
+            }
+        }catch(e){panel.replaceChildren(el('p',e.message));button(panel,'Retry',()=>draw(tab,sub))}
+    }
+    async function mixing(panel){
+        if(mini)await ensureSession();
+        const rows=await engineeringApi('/orders?view=engineer');
+        if(!panel.isConnected)return;
+        const editor=el('details');
+        editor.innerHTML=`<summary>Manage engineering services</summary><form>
+ <label>Service</label><select name="service_type" required><option value="mixing">Mixing</option><option value="mastering">Mastering</option><option value="mixing_mastering">Mixing + Mastering</option></select>
+ <label>Pricing model</label><select name="pricing_mode" required><option value="fixed">Fixed price</option><option value="quote">Custom quote</option><option value="both">Fixed price + custom quote</option></select>
+ <label>Fixed price (USD)</label><input name="fixed_price" type="number" min="0.01" max="100000" step="0.01" placeholder="25.00">
+ <label>Description</label><textarea name="description" maxlength="700" placeholder="Describe your service…"></textarea>
+ <button class="btn btn-fill" type="submit">PUBLISH / UPDATE SERVICE</button></form>`;
+        const form=editor.querySelector('form');
+        panel.replaceChildren(editor,el('h3','Engineering orders'));
+        const orders=rows.filter(o=>o.is_engineer);
+        if(!orders.length)panel.append(el('p','No engineering orders yet.'));
+        for(const o of orders){
+            const card=el('article');
+            card.append(el('small',o.status),el('h3',o.service_type.replaceAll('_',' ')),el('p',o.brief));
+            button(card,'Manage order',()=> (mini?viewMiniEngineeringOrder:openEngineeringOrderDetails)(o.id,panel,()=>draw('mix')));
+            panel.append(card);
+        }
+        form.hidden=true;
+        await serviceManager(form,engineeringApi);
+        if(!form.elements.is_active){editor.replaceChildren(el('p','Engineering settings unavailable. Check your Engineer role.'));return}
+        form.hidden=false;
+        form.onsubmit=async event=>{
+            event.preventDefault();
+            const d=Object.fromEntries(new FormData(form)),save=form.querySelector('button');
+            save.disabled=true;
+            try{
+                await engineeringApi('/services',{method:'POST',body:JSON.stringify({...d,is_active:d.is_active!=='false',fixed_price:d.pricing_mode==='quote'?null:d.fixed_price})});
+                if(panel.isConnected){alert('Service saved.');draw('mix')}
+            }catch(e){alert(e.message)}finally{save.disabled=false}
+        };
+    }
+    for(const [key,name] of Object.entries(tabs))button(nav,name,()=>draw(key)).dataset.tab=key;
+    draw('home');
+}
+
+async function sellerBeats(content,sellerFetch,ordersFirst){
+    const esc = value => String(value??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+async function updateStudioBeat(beatId,form){
+ if(!form.reportValidity())return;
+ const button=form.querySelector('button[type="submit"]');button.disabled=true;button.textContent='Saving…';
+ const payload=Object.fromEntries(new FormData(form).entries());
+ try{
+  const res=await sellerFetch('studio/beats/'+encodeURIComponent(beatId)+'/edit',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  if(!res.ok){const e=await res.json().catch(()=>({}));throw Error(e.message||'Could not update release');}
+  await loadStudio();
+ }catch(e){button.disabled=false;button.textContent='Save changes';alert(e.message);}
+}
+
+async function toggleBeatVisibility(beatId,button){
+ button.disabled=true;button.textContent='Saving…';
+ try{
+  const res=await sellerFetch('studio/beats/'+encodeURIComponent(beatId)+'/visibility',{method:'POST',credentials:'same-origin'});
+  if(!res.ok){const e=await res.json().catch(()=>({}));throw Error(e.message||'Could not update release');}
+  await loadStudio();
+ }catch(e){button.disabled=false;button.textContent='Try again';alert(e.message);}
+}
+async function loadStudio(){
+ content.innerHTML='<div class="empty">Loading CTIP Studio…</div>';
+ try{
+  
+  const res=await sellerFetch('studio',{credentials:'same-origin'});
+  if(!res.ok){const e=await res.json().catch(()=>({}));throw Error(e.message||'Studio is available to approved Beatmakers.');}
+  const data=await res.json(),s=data.stats||{},beats=data.beats||[],orders=data.orders||[];
+  const beatCards=beats.map(b=>{
+   const status=b.is_sold_exclusive?'Sold exclusively':(b.is_hidden?'Hidden':'Published');
+   const action=b.is_hidden?'Show in Store':'Hide from Store';
+   const editForm=b.is_sold_exclusive?'':'<details style="margin-top:10px"><summary class="open">Edit release details</summary><form class="edit-form" data-edit-beat="'+esc(b.id)+'" style="display:grid;gap:9px;margin-top:12px"><label>Title<input name="title" maxlength="80" required value="'+esc(b.title||'')+'"></label><label>Genre<input name="genre" maxlength="40" required value="'+esc(b.genre||'')+'"></label><label>BPM<input name="bpm" type="number" min="1" max="300" value="'+esc(b.bpm||'')+'"></label><label>Tags<input name="tags" maxlength="300" value="'+esc((b.tags||[]).join(', '))+'"></label><label>Lease price<input name="price_lease" type="number" min="0" max="100000" step="0.01" required value="'+esc(b.price_lease||'0')+'"></label><label>Exclusive price<input name="price_exclusive" type="number" min="0" max="100000" step="0.01" required value="'+esc(b.price_exclusive||'0')+'"></label><button class="play" type="submit">Save changes</button></form></details>';
+   return '<article class="card member"><h3>'+esc(b.title||'Untitled')+'</h3><div class="roles">'+esc(b.genre||'Various')+(b.bpm?' · '+esc(b.bpm)+' BPM':'')+'</div><div class="meta"><span class="pill">'+esc(status)+'</span></div><p class="bio">Lease $'+esc(b.price_lease||'—')+' · Exclusive $'+esc(b.price_exclusive||'—')+'</p>'+(b.is_sold_exclusive?'<p class="sub">This release is locked after exclusive sale.</p>':'<button class="play" data-toggle-beat="'+esc(b.id)+'">'+action+'</button>')+editForm+'</article>';
+  }).join('');
+  const orderCards=orders.map(o=>'<article class="card member"><h3>'+esc(o.title||'Beat order')+'</h3><div class="roles">Buyer: '+esc(o.buyer||'CTIP Member')+'</div><div class="meta"><span class="pill">'+esc((o.license_type||'').toUpperCase())+'</span><span class="pill">'+esc(o.status||'unknown')+'</span></div><p class="bio">$'+esc(o.amount)+' '+esc(o.currency||'USD')+'</p><div class="sub">'+esc(o.created_at||'')+'</div></article>').join('');
+  const upload='<section class="card member" style="margin-top:16px"><div class="eyebrow">NEW RELEASE</div><h3 style="margin:8px 0">Upload a beat</h3><p class="bio">Upload a preview and the clean audio file. Both are stored in private CTIP storage.</p><form id="studio-upload-form" style="display:grid;gap:9px"><label>Title<input name="title" maxlength="80" required></label><label>Genre<input name="genre" maxlength="40" required></label><label>BPM<input name="bpm" type="number" min="1" max="300"></label><label>Key<input name="musical_key" maxlength="20"></label><label>Tags<input name="tags" maxlength="300"></label><label>Lease price (USD)<input name="price_lease" type="number" min="0" max="100000" step="0.01" required></label><label>Exclusive price (USD)<input name="price_exclusive" type="number" min="0" max="100000" step="0.01" required></label><label>Preview audio<input name="preview_file" type="file" accept="audio/*" required></label><label>Clean audio<input name="clean_file" type="file" accept="audio/*" required></label><label>Cover (optional)<input name="cover_file" type="file" accept="image/jpeg,image/png,image/webp"></label><button class="play" type="submit">Publish release</button></form><div class="sub">Limits: 20 MB per audio file, 5 MB cover. Exclusive price must be at least Lease.</div></section>';
+
+  const releases='<h3>My beats · latest 100</h3><div class="ss-grid">'+(beatCards||'<p>No beats yet.</p>')+'</div>';
+  const sales='<h3>Beat orders · latest 50</h3><div class="ss-grid">'+(orderCards||'<p>No incoming orders yet.</p>')+'</div>';
+  content.innerHTML=(ordersFirst?sales+releases:releases+sales)+upload;
+  content.querySelectorAll('[data-toggle-beat]').forEach(btn=>btn.addEventListener('click',()=>toggleBeatVisibility(btn.dataset.toggleBeat,btn)));
+  content.querySelectorAll('[data-edit-beat]').forEach(form=>form.addEventListener('submit',event=>{event.preventDefault();updateStudioBeat(form.dataset.editBeat,form);}));
+  const uploadForm=content.querySelector('#studio-upload-form');
+  if(uploadForm)uploadForm.addEventListener('submit',async event=>{
+   event.preventDefault();if(!uploadForm.reportValidity())return;
+   const button=uploadForm.querySelector('button[type="submit"]');button.disabled=true;button.textContent='Uploading…';
+   try{
+    const uploadRes=await sellerFetch('studio/upload',{method:'POST',credentials:'same-origin',body:new FormData(uploadForm)});
+    if(!uploadRes.ok){const e=await uploadRes.json().catch(()=>({}));throw Error(e.message||'Upload failed');}
+    const result=await uploadRes.json();alert('Release published: '+result.title);await loadStudio();
+   }catch(e){button.disabled=false;button.textContent='Publish release';alert(e.message);}
+  });
+ }catch(e){content.innerHTML='<div class="empty">'+esc(e.message||'Could not load CTIP Studio.')+'</div>';}
+}
+await loadStudio();
 }

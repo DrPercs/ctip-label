@@ -4,6 +4,10 @@ function showPage(pageId) {
     const page = document.getElementById(pageId);
     if (!page) { console.warn('Unknown page:', pageId); return; }
     page.classList.add('active');
+    if(pageId==='seller'){
+        document.getElementById('engineering-orders-container')?.replaceChildren();
+        mountSellerStudio(page);
+    }else document.getElementById('seller')?.replaceChildren();
     if (pageId === 'feed' && window.fetchPosts) fetchPosts();
     if (pageId === 'network' && window.loadCtipNetwork) loadCtipNetwork();
     if (pageId === 'ctip-store' && window.fetchCtipStore) fetchCtipStore();
