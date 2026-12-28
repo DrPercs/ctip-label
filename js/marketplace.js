@@ -140,7 +140,7 @@ function mountCategories(legacy, kind, mini = false) {
         {loops:'Loops',samples:'Samples',drum_kits:'Drum kits',presets:'Presets',projects:'Project files',resources:'Resources',bundles:'Bundles'} :
         {audio:'Audio',design:'Design',video:'Video',media:'Media',promotion:'Promotion',management:'Management',studio:'Studio',events:'Live & events'};
     const labels = product ?
-        {legacy:'Beats',catalog:'Free packs',history:'My downloads',mine:'My packs',publish:'+ Publish pack'} :
+        {legacy:'Beats',catalog:'Packs',history:'My downloads',sales:'Sales',mine:'My packs',publish:'+ Publish pack'} :
         {legacy:'Mix & master',catalog:'Creative services',history:'Sent briefs',inbox:'Received briefs',mine:'My listings',publish:'+ Offer service'};
     const base = (mini ? '/miniapp/api' : 'https://ctip-bot.onrender.com/api/ctip')+'/market/'+kind+'/';
     const esc = value => String(value??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
@@ -215,11 +215,13 @@ function mountCategories(legacy, kind, mini = false) {
         if(tab==='publish'){
             const form=document.createElement('form');
             form.className='ms-publish';
-            form.innerHTML=`<small>${product?'Store · Free download':'Services · Request a quote'}</small>
+            form.innerHTML=`<small>${product?'Store · Digital pack':'Services · Fixed or custom rate'}</small>
               <label>Category<select required name="category">${options}</select></label>
+              <label>Price · CTIP test credits<input name="price" type="number" min="0.01" max="100000" step="0.01" placeholder="${product?'Leave blank for free':'Leave blank for custom quote'}"></label>
+              <p>${product?'Leave blank for a free download. Paid packs unlock immediately.':'Leave blank to quote each brief. Deliver a ZIP up to 20 MB. Credits are held until approval.'} Test credits only. No cash value.</p>
               <label>Title<input required maxlength="120" name="title" placeholder="${product?'Midnight drum kit':'Cover art for a single'}"></label>
               <label>Description<textarea name="description" rows="3" maxlength="4000" required placeholder="${product?'Contents, format, software & compatibility':'What will the client receive?'}"></textarea></label>
-              ${product?'<label>ZIP · up to 20 MB<input type="file" name="pack" accept=".zip" required></label><p>Audio, MIDI, presets, projects, images or TXT. Max 100 MB unpacked. Do not include executables.</p>':'<label>Delivery days<input name="delivery_days" type="number" min="1" max="365" required></label><label>Included revisions<input name="revisions" type="number" min="0" max="100" required></label><p>Publishing invites project briefs. Manage them under Received briefs and discuss details in CTIP Messages. No payment is taken.</p>'}
+              ${product?'<label>ZIP · up to 20 MB<input type="file" name="pack" accept=".zip" required></label><p>Audio, MIDI, presets, projects, video, images, PDF or TXT. Max 100 MB unpacked. Do not include executables.</p>':'<label>Delivery days<input name="delivery_days" type="number" min="1" max="365" required></label><label>Included revisions<input name="revisions" type="number" min="0" max="100" required></label><p>Publishing invites project briefs. Manage them under Received briefs and discuss details in CTIP Messages. No payment is taken.</p>'}
               <label>${product?'License & usage rights':'Scope & conditions'}<textarea rows="4" name="terms" maxlength="10000" required></textarea></label>
               <label class="ms-check"><input type="checkbox" name="rights" value="yes" required> I have the rights to publish this listing and its contents.</label>
               <button type="submit">Publish</button><div role="status"></div>`;
@@ -236,9 +238,10 @@ function mountCategories(legacy, kind, mini = false) {
             return;
         }
         function card(x){
+            const rate=x.amount_cents ? (Number(x.amount_cents)/100).toFixed(2)+' CTIP test credits' : (product?'Free':'Custom quote');
             const el=document.createElement('article');
             el.innerHTML=`<small>${esc(categories[x.category])} · v${esc(x.version_no)}</small><h3>${esc(x.title)}</h3>
-                <p>${esc(x.name||x.peer||'CTIP member')} · ${esc(tab==='catalog'?(product?'Free':'Custom quote'):x.status)}</p>
+                <p>${esc(x.name||x.peer||'CTIP member')} · ${esc(rate)}${tab==='catalog'?'':' · '+esc(x.status)}</p>
                 ${browse&&!product?'<p>'+esc(x.delivery_days)+' days · '+esc(x.revisions)+' revisions</p>':''}
                 <p>${esc(x.description||x.brief)}</p>
                 <details><summary>${product?'License':'Scope & conditions'}</summary><p>${esc(x.terms)}</p></details>
@@ -255,30 +258,87 @@ function mountCategories(legacy, kind, mini = false) {
                     if(ticket===revision)draw('mine',paused?'Published.':'Paused.');
                 });
             } else if(tab==='catalog'){
+                const request_id=window.crypto?.randomUUID?.();
                 const f=document.createElement('form');
                 f.innerHTML=(product?'':'<label>Project brief<textarea required maxlength="4000" rows="3" name="brief" placeholder="Describe the project, deadline and budget"></textarea></label>')+
-                    '<label class="ms-check"><input type="checkbox" required> I accept the '+(product?'license':'scope and conditions')+'</label><button type="submit">'+(product?'Add to downloads':'Send brief')+'</button>';
+                    '<label class="ms-check"><input type="checkbox" required> I accept the '+(product?'license':'scope and conditions')+'</label><button type="submit">'+(product?(x.amount_cents?'Buy · '+esc(rate):'Add to downloads'):'Send brief')+'</button>';
                 f.onsubmit=e=>{
                     e.preventDefault();
+                    if(product&&x.amount_cents&&!confirm('Buy “'+x.title+'” for '+rate+'? Credits will be transferred immediately.'))return;
                     run(f.querySelector('button'),async()=>{
-                        await api('request',{id:x.version,brief:f.elements.brief?.value,agree:true});
+                        await api('request',{id:x.version,request_id,cents:x.amount_cents,brief:f.elements.brief?.value,agree:true});
                         if(ticket===revision)draw('history',product?'Saved. Download your ZIP below.':'Brief sent. No payment taken.');
                     },out);
                 };
                 buttons.append(f);
-            } else if(product&&x.status==='completed'){
-                button('Download ZIP',async()=>{
-                    const blob=await api('file?id='+encodeURIComponent(x.id));
-                    const a=document.createElement('a');
-                    a.href=URL.createObjectURL(blob);a.download='CTIP-'+x.id+'.zip';
-                    document.body.append(a);a.click();a.remove();
-                    setTimeout(()=>URL.revokeObjectURL(a.href),60000);out.textContent='Download requested.';
-                });
-            } else if(!product&&x.peer){
-                button('Open Messages',async()=>{
-                    if(mini)switchTab('messages',x.peer);else await window.openCtipMessage(x.peer);
-                    out.textContent='';
-                });
+            } else {
+                const seller=tab==='inbox', status=x.status;
+                const line=text=>{const p=document.createElement('p');p.textContent=text;buttons.append(p);};
+                if(!product){
+                    line('Order '+x.id);
+                    line(x.delivery_days+' days · Revisions used '+x.revision+' / '+x.revisions);
+                    if(x.revision_note)line('Last requested changes · '+x.revision_note);
+                    if(x.delivery_note)line('Delivery note · '+x.delivery_note);
+                    if(status==='disputed')line('Credits frozen for review. Send the order ID to CTIP support.');
+                }
+                async function change(op,extra={}){
+                    await api('action',{id:x.id,op,revision:x.revision,...extra});
+                    if(ticket===revision)draw(tab,'Order updated.');
+                }
+                function confirmAction(label,question,op,extra){
+                    button(label,async()=>{
+                        if(!confirm(question)){out.textContent='';return;}
+                        await change(op,extra);
+                    });
+                }
+                function actionForm(html,label,fn){
+                    const form=document.createElement('form');
+                    form.innerHTML=html+'<button type="submit">'+label+'</button>';
+                    form.onsubmit=e=>{
+                        e.preventDefault();
+                        const data=new FormData(form);
+                        run(form.querySelector('button'),()=>fn(data),out);
+                    };
+                    buttons.append(form);
+                }
+                if(tab==='sales')line('Order · '+new Date(x.created_at).toLocaleString()+' · '+x.id);
+                if((product&&tab==='history'&&status==='completed')||(!product&&['delivered','revision','completed','disputed'].includes(status))){
+                    button(product?'Download ZIP':'Download latest delivery',async()=>{
+                        const blob=await api('file?id='+encodeURIComponent(x.id));
+                        const a=document.createElement('a');
+                        a.href=URL.createObjectURL(blob);a.download='CTIP-'+x.id+'.zip';
+                        document.body.append(a);a.click();a.remove();
+                        setTimeout(()=>URL.revokeObjectURL(a.href),60000);out.textContent='Download requested.';
+                    });
+                }
+                if(!product){
+                    if(seller&&status==='requested'){
+                        if(x.pricing==='fixed')confirmAction('Confirm rate','Offer this work for '+rate+'?', 'quote',{cents:x.amount_cents});
+                        else actionForm('<label>Quote · CTIP test credits<input required type="number" step="0.01" min="0.01" max="100000" name="price"></label>','Send quote',data=>change('quote',{cents:Math.round(Number(data.get('price'))*100)}));
+                    }
+                    if(!seller&&status==='quoted')confirmAction('Accept & reserve '+rate,'Reserve '+rate+' for “'+x.title+'”? The creator is paid when you approve delivery or a dispute is resolved in their favor.', 'fund',{cents:x.amount_cents});
+                    if(status==='requested'||status==='quoted')confirmAction('Cancel request','Close this unpaid request?', 'cancel');
+                    if(seller&&['funded','revision'].includes(status)){
+                        actionForm('<label>Deliver ZIP · 20 MB max<input name="pack" type="file" accept=".zip" required></label><label>Note<textarea name="note" maxlength="2000"></textarea></label>','Submit delivery',async data=>{
+                            if(data.get('pack').size>20*1024*1024)throw Error('ZIP exceeds 20 MB.');
+                            data.set('id',x.id);data.set('revision',String(x.revision));
+                            await api('deliver',data);
+                            if(ticket===revision)draw(tab,'Delivery submitted.');
+                        });
+                    }
+                    if(!seller&&status==='delivered'){
+                        if(x.revision<x.revisions)actionForm('<label>Changes requested<textarea name="note" required maxlength="2000"></textarea></label>','Request revision',data=>change('revise',{note:data.get('note')}));
+                        confirmAction('Approve & release '+rate,'Approve the latest delivery and release '+rate+' to the creator? This completes the order.', 'accept');
+                    }
+                    if(['funded','revision','delivered'].includes(status)){
+                        if(seller)confirmAction('Refund buyer','Return '+rate+' to the buyer and close the order?', 'refund');
+                        confirmAction('Open dispute','Freeze the reserved credits for CTIP review?', 'dispute');
+                    }
+                    if(x.peer)button('Open Messages',async()=>{
+                        if(mini)switchTab('messages',x.peer);else await window.openCtipMessage(x.peer);
+                        out.textContent='';
+                    });
+                }
             }
             items.append(el);
         }
