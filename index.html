@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>CTIP | HUB</title>
+    <link rel="icon" type="image/png" sizes="192x192" href="/assets/ctip-icon.png">
+    <link rel="apple-touch-icon" href="/assets/ctip-icon.png">
 
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700;900&family=Space+Mono&display=swap" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -32,6 +34,12 @@ html{scroll-padding-top:95px;scroll-padding-bottom:100px}
 .hub-stats{padding-left:16px;border-left:3px solid #e42b42;color:#ddd}.hub-stats p{margin:8px 0}.hub-stats button{padding:6px;color:white}
 .hub-more{margin:12px 0;padding:10px;border-top:1px solid #343438;color:#ddd}.hub-more summary,.request-create-panel summary{cursor:pointer;padding:9px 0;font-weight:bold}
 .hub-more[open]>summary{color:#ff7984}.hub-more button{margin:6px 0}
+body>header .logo{display:flex;align-items:center;gap:8px;flex-shrink:0;line-height:1}
+.ctip-brand-icon{width:34px;height:34px;border-radius:8px;object-fit:contain;border:1px solid #343438}
+.ctip-brand-label{display:flex;flex-direction:column;gap:4px}
+.ctip-beta-label{font:700 9px/1.1 Inter,system-ui,sans-serif;letter-spacing:.045em;text-transform:uppercase;color:#ff7584;white-space:nowrap}
+@media(max-width:480px){body>header .logo{gap:5px}.ctip-brand-icon{width:27px;height:27px}.ctip-beta-label{font-size:8px;letter-spacing:0}.ctip-brand-label{gap:3px}}
+@media(max-width:360px){.ctip-brand-icon{display:none}.ctip-beta-label{font-size:7px}.hub-tools button{padding:5px}body>header .btn{padding:6px;font-size:10px}}
 body>header{height:72px;min-height:0;flex-wrap:nowrap;gap:4px;padding:0 3%}
 body>main{padding:76px 4% 100px}body>main .page{padding:14px 0;min-height:70vh}
 header.top{display:flex;align-items:center}.hub-mini{padding-bottom:calc(95px + env(safe-area-inset-bottom))}
@@ -57,7 +65,10 @@ body>header .logo{font-size:20px}body>header .btn{font-size:11px;padding:9px}.hu
 <div class="noise"></div>
 
 <header>
-    <a href="#" class="logo" onclick="showPage('home')">CTIP</a>
+    <a href="#" class="logo" onclick="showPage('home')" aria-label="CTIP home — open beta preview; accounts invite only">
+        <img class="ctip-brand-icon" src="/assets/ctip-icon.png" alt="" width="34" height="34">
+        <span class="ctip-brand-label">CTIP <span class="ctip-beta-label">Open beta preview · Invite only</span></span>
+    </a>
 
     <div class="nav-right" id="auth-buttons">
         <!-- 🔥 ФИКС: передаём режим -->

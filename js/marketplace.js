@@ -813,7 +813,7 @@ function initHub(mini){
  }
  async function dashboard(root){
   const box=el('section',null,'hub-home');root.replaceChildren(box);
-  box.append(el('small','CTIP / MORE THAN MUSIC'),el('h1','Find your sound.'),el('p','Closed beta · Invite only. No real payments. Test credits have no cash value.'));
+  box.append(el('small','CTIP / MORE THAN MUSIC'),el('h1','Find your sound.'),el('p','Open beta preview · Accounts by invitation only. No real payments. Test credits have no cash value.'));
   const a=await identity();if(!box.isConnected)return;
   if(a.linked)box.lastChild.textContent='Welcome, '+(a.name||'creator')+'.';
   const grid=el('div',null,'hub-grid');box.append(grid);
