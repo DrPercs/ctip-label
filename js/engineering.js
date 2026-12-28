@@ -15,6 +15,7 @@ async function loadEngineering(){
  const servicesBox=document.getElementById('engineering-services-container');
  const ordersBox=document.getElementById('engineering-orders-container');
  if(!servicesBox||!ordersBox)return;
+ mountCategories(document.getElementById('legacy-service'),'service');
  const form=document.getElementById('engineering-service-form');
  if(form)void serviceManager(form,engineeringApi);
  if(form&&!form.dataset.bound){form.dataset.bound='1';form.addEventListener('submit',saveEngineeringService);}

@@ -115,6 +115,7 @@ async function fetchCtipStore() {
     const status = document.getElementById('ctip-store-status');
     if (!container) return;
     if (status) status.textContent = 'Beats · Lease and Exclusive licenses';
+ mountCategories(document.getElementById('legacy-product'),'product');
     void loadStoreAccount();
     const esc = storeEscape;
     await mountMarket(container, 'beats', async query => {

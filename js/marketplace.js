@@ -131,3 +131,183 @@ async function getPurchase(button, order, url, headers) {
         setTimeout(() => URL.revokeObjectURL(a.href), 60000);
     } catch (e) { alert(e.message); } finally { button.disabled = false; }
 }
+
+// Category navigation shared by the website and Telegram.
+function mountCategories(legacy, kind, mini = false) {
+    if (!legacy) return;
+    const product = kind === 'product';
+    const categories = product ?
+        {loops:'Loops',samples:'Samples',drum_kits:'Drum kits',presets:'Presets',projects:'Project files',resources:'Resources',bundles:'Bundles'} :
+        {audio:'Audio',design:'Design',video:'Video',media:'Media',promotion:'Promotion',management:'Management',studio:'Studio',events:'Live & events'};
+    const labels = product ?
+        {legacy:'Beats',catalog:'Free packs',history:'My downloads',mine:'My packs',publish:'+ Publish pack'} :
+        {legacy:'Mix & master',catalog:'Creative services',history:'Sent briefs',inbox:'Received briefs',mine:'My listings',publish:'+ Offer service'};
+    const base = (mini ? '/miniapp/api' : 'https://ctip-bot.onrender.com/api/ctip')+'/market/'+kind+'/';
+    const esc = value => String(value??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
+    const options = Object.entries(categories).map(([v,label])=>'<option value="'+v+'">'+label+'</option>').join('');
+    const root = document.createElement('section');
+    if (legacy.previousElementSibling?.classList.contains('market-switch')) legacy.previousElementSibling.remove();
+    root.className='market-switch';
+    root.innerHTML=`<style>
+.market-switch{color:#f4f4f5;min-width:0;margin:16px 0;text-align:left}
+.market-switch [hidden]{display:none!important}
+.market-switch .ms-nav{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px}
+.market-switch :is(button,input,select,textarea){font:inherit;font-size:14px;line-height:1.4;padding:11px 13px;border:1px solid #44444a;color:#fff;background:#1a1a1e;border-radius:10px;box-sizing:border-box;min-width:0;margin:0}
+.market-switch button{cursor:pointer;width:auto;font-weight:600}
+.market-switch button:hover{border-color:#fa4456}
+.market-switch button:disabled{opacity:.55}
+.market-switch button[aria-pressed=true],.market-switch button[type=submit]{background:#b91d32;border-color:#da3548}
+.market-switch :is(input:not([type=checkbox]),textarea,select){width:100%}
+.market-switch input[type=checkbox]{width:17px;height:17px;vertical-align:middle;accent-color:#d52c3b}
+.market-switch form,.market-switch label:not(.ms-check){display:grid;gap:9px;min-width:0}
+.market-switch form{gap:14px;margin:12px 0;max-width:740px}
+.market-switch .ms-filter{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));align-items:end}
+.market-switch .ms-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:14px}
+.market-switch article,.market-switch .ms-publish{padding:18px;border:1px solid #303036;border-radius:15px;background:#121215;overflow-wrap:anywhere;min-width:0}
+.market-switch :is(p,label,summary,details){font-size:14px;line-height:1.55;color:#d0ced5}
+.market-switch p{white-space:pre-wrap;margin:10px 0}
+.market-switch h3{margin:8px 0;font-size:21px}
+.market-switch small{color:#ff8792;font-size:12px;letter-spacing:.07em;text-transform:uppercase}
+.market-switch summary{cursor:pointer;margin:12px 0}
+.market-switch [role=status]{color:#e1c4c6;font-size:14px;margin:12px 0;overflow-wrap:anywhere}
+</style><div class="ms-nav"></div><div class="ms-view"></div>`;
+    legacy.before(root);
+    const nav=root.querySelector('.ms-nav'), view=root.querySelector('.ms-view');
+    let revision=0;
+    async function api(path,body) {
+        const headers={};
+        if(!path.startsWith('catalog?')){
+            if(mini) await ensureSession();
+            else {
+                const {data:{session}}=await _supabase.auth.getSession();
+                if(!session) throw Error('Sign in and link your CTIP account first.');
+                headers.Authorization='Bearer '+session.access_token;
+            }
+        }
+        if(body && !(body instanceof FormData)){
+            headers['Content-Type']='application/json';
+            body=JSON.stringify(body);
+        }
+        const res=await fetch(base+path,{method:body?'POST':'GET',body,headers,cache:'no-store',credentials:mini?'same-origin':'omit'});
+        if(!res.ok){
+            if(res.status>=500) throw Error('Marketplace temporarily unavailable. Please retry.');
+            throw Error((await res.text()).slice(0,240)||'Request failed');
+        }
+        return path.startsWith('file?') ? res.blob() : res.json();
+    }
+    function draw(tab, notice=''){
+        const ticket=++revision;
+        for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.panel===tab));
+        legacy.hidden=tab!=='legacy';
+        legacy.style.display=legacy.hidden?'none':'';
+        view.replaceChildren();
+        if(tab==='legacy')return;
+        const browse=tab==='catalog'||tab==='mine';
+        view.innerHTML=(browse?`<form class="ms-filter"><label>Title<input type="search" name="q" maxlength="80" placeholder="Search by title"></label><label>Category<select name="category"><option value="">All categories</option>${options}</select></label><button type="submit">Search</button></form>`:'')+
+            '<div role="status"></div><div class="ms-items"></div><button hidden type="button">Load more</button>';
+        const state=view.querySelector('[role=status]'),items=view.querySelector('.ms-items'),more=view.lastElementChild;
+        const say=message=>{state.textContent=message;};
+        async function run(btn,fn,out=state){
+            btn.disabled=true;
+            out.textContent='Working…';
+            try{await fn();}catch(e){out.textContent=e.message;}finally{btn.disabled=false;}
+        }
+        if(tab==='publish'){
+            const form=document.createElement('form');
+            form.className='ms-publish';
+            form.innerHTML=`<small>${product?'Store · Free download':'Services · Request a quote'}</small>
+              <label>Category<select required name="category">${options}</select></label>
+              <label>Title<input required maxlength="120" name="title" placeholder="${product?'Midnight drum kit':'Cover art for a single'}"></label>
+              <label>Description<textarea name="description" rows="3" maxlength="4000" required placeholder="${product?'Contents, format, software & compatibility':'What will the client receive?'}"></textarea></label>
+              ${product?'<label>ZIP · up to 20 MB<input type="file" name="pack" accept=".zip" required></label><p>Audio, MIDI, presets, projects, images or TXT. Max 100 MB unpacked. Do not include executables.</p>':'<label>Delivery days<input name="delivery_days" type="number" min="1" max="365" required></label><label>Included revisions<input name="revisions" type="number" min="0" max="100" required></label><p>Publishing invites project briefs. Manage them under Received briefs and discuss details in CTIP Messages. No payment is taken.</p>'}
+              <label>${product?'License & usage rights':'Scope & conditions'}<textarea rows="4" name="terms" maxlength="10000" required></textarea></label>
+              <label class="ms-check"><input type="checkbox" name="rights" value="yes" required> I have the rights to publish this listing and its contents.</label>
+              <button type="submit">Publish</button><div role="status"></div>`;
+            view.append(form);
+            form.onsubmit=e=>{
+                e.preventDefault();
+                const data=new FormData(form);
+                run(form.querySelector('button'),async()=>{
+                    if(product&&data.get('pack').size>20*1024*1024)throw Error('ZIP exceeds 20 MB.');
+                    await api('publish',data);
+                    if(ticket===revision)draw('mine','Published.');
+                },form.lastElementChild);
+            };
+            return;
+        }
+        function card(x){
+            const el=document.createElement('article');
+            el.innerHTML=`<small>${esc(categories[x.category])} · v${esc(x.version_no)}</small><h3>${esc(x.title)}</h3>
+                <p>${esc(x.name||x.peer||'CTIP member')} · ${esc(tab==='catalog'?(product?'Free':'Custom quote'):x.status)}</p>
+                ${browse&&!product?'<p>'+esc(x.delivery_days)+' days · '+esc(x.revisions)+' revisions</p>':''}
+                <p>${esc(x.description||x.brief)}</p>
+                <details><summary>${product?'License':'Scope & conditions'}</summary><p>${esc(x.terms)}</p></details>
+                <div class="ms-controls"></div><div role="status"></div>`;
+            const buttons=el.querySelector('.ms-controls'),out=el.lastElementChild;
+            function button(label,fn){
+                const b=document.createElement('button');b.type='button';b.textContent=label;
+                b.onclick=()=>run(b,fn,out);buttons.append(b);
+            }
+            if(tab==='mine'){
+                const paused=x.status!=='published';
+                button(paused?'Publish':'Pause',async()=>{
+                    await api('visibility',{id:x.id,status:paused?'published':'paused'});
+                    if(ticket===revision)draw('mine',paused?'Published.':'Paused.');
+                });
+            } else if(tab==='catalog'){
+                const f=document.createElement('form');
+                f.innerHTML=(product?'':'<label>Project brief<textarea required maxlength="4000" rows="3" name="brief" placeholder="Describe the project, deadline and budget"></textarea></label>')+
+                    '<label class="ms-check"><input type="checkbox" required> I accept the '+(product?'license':'scope and conditions')+'</label><button type="submit">'+(product?'Add to downloads':'Send brief')+'</button>';
+                f.onsubmit=e=>{
+                    e.preventDefault();
+                    run(f.querySelector('button'),async()=>{
+                        await api('request',{id:x.version,brief:f.elements.brief?.value,agree:true});
+                        if(ticket===revision)draw('history',product?'Saved. Download your ZIP below.':'Brief sent. No payment taken.');
+                    },out);
+                };
+                buttons.append(f);
+            } else if(product&&x.status==='completed'){
+                button('Download ZIP',async()=>{
+                    const blob=await api('file?id='+encodeURIComponent(x.id));
+                    const a=document.createElement('a');
+                    a.href=URL.createObjectURL(blob);a.download='CTIP-'+x.id+'.zip';
+                    document.body.append(a);a.click();a.remove();
+                    setTimeout(()=>URL.revokeObjectURL(a.href),60000);out.textContent='Download requested.';
+                });
+            } else if(!product&&x.peer){
+                button('Open Messages',async()=>{
+                    if(mini)switchTab('messages',x.peer);else await window.openCtipMessage(x.peer);
+                    out.textContent='';
+                });
+            }
+            items.append(el);
+        }
+        let start=0,params='',seq=0;
+        async function load(reset){
+            const current=++seq;
+            if(reset){
+                start=0;items.replaceChildren();
+                params=browse?new URLSearchParams(new FormData(view.querySelector('.ms-filter'))).toString():'';
+            }
+            more.disabled=true;say('Loading…');
+            try{
+                const page=await api((browse?tab:'history')+'?view='+tab+'&offset='+start+'&'+params);
+                if(ticket!==revision||current!==seq)return;
+                page.items.forEach(card);
+                start+=12;more.hidden=!page.more;more.textContent='Load more';
+                say(notice||(!items.children.length?'No listings or requests here yet.':''));
+                notice='';
+            }catch(e){if(current===seq){say(e.message);more.hidden=false;more.textContent='Retry';}}
+            finally{if(current===seq)more.disabled=false;}
+        }
+        if(browse)view.querySelector('.ms-filter').onsubmit=e=>{e.preventDefault();load(true);};
+        more.onclick=()=>load(false);
+        load(true);
+    }
+    for(const [key,label] of Object.entries(labels)){
+        const button=document.createElement('button');
+        button.type='button';button.textContent=label;button.dataset.panel=key;
+        button.onclick=()=>draw(key);nav.append(button);
+    }
+    draw('legacy');
+}
