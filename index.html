@@ -62,7 +62,7 @@ body>header .logo{font-size:20px}body>header .btn{font-size:11px;padding:9px}.hu
     <div class="nav-right" id="auth-buttons">
         <!-- 🔥 ФИКС: передаём режим -->
         <button class="btn btn-outline" onclick="openModal('login')">Вход</button>
-        <button class="btn btn-fill" onclick="openModal('reg')">Join</button>
+        <button class="btn btn-fill" onclick="openModal('reg')">Request access</button>
     </div>
 </header>
 
@@ -266,11 +266,11 @@ body>header .logo{font-size:20px}body>header .btn{font-size:11px;padding:9px}.hu
 <div id="ctip-store" class="page">
     <h2 class="section-title">CTIP STORE</h2>
 <div id="legacy-product">
-    <p class="form-hint" id="ctip-store-status">Live catalog from the CTIP platform.</p>
+    <p class="form-hint" id="ctip-store-status">Free beta · Paid checkout is limited to admin testing. All displayed prices are test credits, not real money.</p>
     <section class="publish-panel ctip-store-account">
         <h3>YOUR CTIP BALANCE</h3>
         <p id="ctip-store-balance" class="form-hint">Sign in and link your CTIP account to view your balance.</p>
-        <p class="form-hint">Internal CTIP credits only. Top-ups and withdrawals are not available.</p>
+        <p class="form-hint">Test credits have no cash value. No top-ups or withdrawals.</p>
     </section>
     <div class="grid" id="ctip-store-container"></div>
     <section class="requests-section">
@@ -331,6 +331,7 @@ body>header .logo{font-size:20px}body>header .btn{font-size:11px;padding:9px}.hu
 <!-- CTIP ENGINEERING -->
 <div id="engineering" class="page">
  <div class="section-title-row"><h2 class="section-title">CTIP SERVICES</h2><button class="btn btn-outline" type="button" onclick="loadEngineering()">REFRESH</button></div>
+ <p class="form-hint">Free beta · Browse creators and send unpaid creative service briefs. Paid orders are admin-test only; all prices are test credits.</p>
 <div id="legacy-service">
  <p class="form-hint">Find audio engineers, publish services and manage your orders in one place.</p>
  <section class="requests-section"><h3 class="system-label">AUDIO · FIND AN ENGINEER</h3><div id="engineering-services-container" class="grid"></div></section>
@@ -365,12 +366,8 @@ body>header .logo{font-size:20px}body>header .btn{font-size:11px;padding:9px}.hu
 <div id="apply" class="page">
     <div class="apply-container">
         <h2>APPLICATION</h2>
-        <form action="https://formspree.io/f/mzdaqvkq" method="POST">
-            <input type="text" name="alias" placeholder="ALIAS" required>
-            <input type="email" name="email" placeholder="EMAIL" required>
-            <textarea name="message" placeholder="PORTFOLIO LINKS"></textarea>
-            <button type="submit" class="btn btn-fill" style="width:100%">Отправить</button>
-        </form>
+        <p class="form-hint">CTIP is currently in closed beta. Public registration and application submissions are paused. Invited members can start the bot or sign in with their existing account.</p>
+        <a class="btn btn-outline" href="https://t.me/CTIPtm_bot">OPEN CTIP BOT</a>
     </div>
 </div>
 

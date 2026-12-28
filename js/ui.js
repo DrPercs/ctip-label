@@ -53,6 +53,10 @@ async function fetchContestSafe() {
 }
 
 function openModal(mode) {
+    if (mode === 'reg') {
+        alert('CTIP is currently in closed beta. New accounts are invite-only. Existing members can sign in.');
+        return;
+    }
     if (mode === 'create-ref') {
         showPage('requests');
         const form = document.getElementById('create-ref-form');

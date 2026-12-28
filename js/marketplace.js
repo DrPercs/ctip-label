@@ -813,7 +813,7 @@ function initHub(mini){
  }
  async function dashboard(root){
   const box=el('section',null,'hub-home');root.replaceChildren(box);
-  box.append(el('small','CTIP / MORE THAN MUSIC'),el('h1','Find your sound.'));
+  box.append(el('small','CTIP / MORE THAN MUSIC'),el('h1','Find your sound.'),el('p','Closed beta · Invite only. No real payments. Test credits have no cash value.'));
   const a=await identity();if(!box.isConnected)return;
   if(a.linked)box.lastChild.textContent='Welcome, '+(a.name||'creator')+'.';
   const grid=el('div',null,'hub-grid');box.append(grid);
@@ -825,7 +825,7 @@ function initHub(mini){
   if(a.has('artist')||!a.linked){tile('Explore beats','Preview the catalog',market);tile('Find a creator','Browse services','engineering')}
   if(a.linked&&a.roles.length)tile('Seller Studio','Sales, tasks and reviews',studio);
   tile('Community','Discover members',community);
-  if(!a.linked)tile('Join CTIP','Set up your profile',profile);
+  if(!a.linked)tile('Member access','Sign in or link an invited account',profile);
   const preview=el('a','Explore the ecosystem ↗');preview.href=mini?'/hub-preview':'/ecosystem-preview.html';box.append(preview);
   if(!a.linked||!a.roles.length){
    try{

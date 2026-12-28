@@ -17,7 +17,8 @@ async function loadEngineering(){
  if(!servicesBox||!ordersBox)return;
  mountCategories(document.getElementById('legacy-service'),'service');
  const form=document.getElementById('engineering-service-form');
- if(form)void serviceManager(form,engineeringApi);
+ const {data:{session}}=await _supabase.auth.getSession();
+ if(form&&session?.access_token)void serviceManager(form,engineeringApi);
  if(form&&!form.dataset.bound){form.dataset.bound='1';form.addEventListener('submit',saveEngineeringService);}
  servicesBox.innerHTML='<p class="empty-state">LOADING ENGINEERS…</p>';
  ordersBox.innerHTML='<p class="empty-state">SIGN IN AND LINK YOUR CTIP ACCOUNT TO VIEW ORDERS.</p>';
@@ -26,6 +27,7 @@ async function loadEngineering(){
     card.querySelector('[data-eng-order]').onclick=()=>openEngineeringOrder(s.id);
   });
  }catch(e){servicesBox.innerHTML='<p class="empty-state">'+engineeringEsc(e.message)+'</p>';}
+ if(!session?.access_token)return;
  try{
   const orders=await engineeringApi('/orders');
   ordersBox.innerHTML=orders.map(o=>'<article class="track-card"><div class="request-meta"><small>'+engineeringEsc(o.is_artist?'ARTIST ORDER':'ENGINEER ORDER')+'</small><small>'+engineeringEsc(o.status.toUpperCase())+'</small></div><h3>'+engineeringEsc(o.service_type.replaceAll('_',' ').toUpperCase())+'</h3><p>'+engineeringEsc(o.brief)+'</p><p class="form-hint">'+(o.proposed_price!=null?'$'+engineeringEsc(o.proposed_price)+' '+engineeringEsc(o.currency||'USD'):'QUOTE PENDING')+'</p><button class="btn btn-outline" data-eng-manage="'+engineeringEsc(o.id)+'">MANAGE ORDER</button></article>').join('')||'<p class="empty-state">NO ENGINEERING ORDERS YET.</p>';
@@ -41,7 +43,9 @@ async function saveEngineeringService(e){
  try{await engineeringApi('/services',{method:'POST',body:JSON.stringify({...d,is_active:d.is_active!=='false',fixed_price:d.pricing_mode==='quote'?null:d.fixed_price})});alert('Engineering service saved.');await loadEngineering();}
  catch(x){alert(x.message);}finally{b.disabled=false;b.textContent='PUBLISH / UPDATE SERVICE';}
 }
-function openEngineeringOrder(serviceId){
+async function openEngineeringOrder(serviceId){
+ const {data:{session}}=await _supabase.auth.getSession();
+ if(!session?.access_token){openModal('login');return;}
  const modal=document.getElementById('engineering-order-modal');const form=document.getElementById('engineering-order-form');
  if(!modal||!form)return;form.reset();form.elements.service_id.value=serviceId;modal.style.display='flex';
 }

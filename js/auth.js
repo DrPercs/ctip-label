@@ -18,7 +18,7 @@ async function checkUser() {
             window.userRole = 'guest';
             window.userRoles = ['guest'];
             window.currentUserId = null;
-            authContainer.innerHTML = '<button class="btn btn-outline" onclick="openModal(\'login\')">Вход</button><button class="btn btn-fill" onclick="openModal(\'reg\')">Join</button>';
+            authContainer.innerHTML = '<button class="btn btn-outline" onclick="openModal(\'login\')">Вход</button><button class="btn btn-fill" onclick="openModal(\'reg\')">Invite only</button>';
             updateRoleUI();
             if (window.loadCtipLinkStatus) void window.loadCtipLinkStatus();
             const myPosts = document.getElementById('my-posts-container');
@@ -64,17 +64,15 @@ function updateRoleUI() {
 }
 
 async function handleAuth(mode) {
+    if (mode === 'reg') {
+        alert('New accounts require a CTIP beta invitation.');
+        return;
+    }
     const email = document.getElementById('auth-email')?.value?.trim();
     const password = document.getElementById('auth-password')?.value;
-    const username = document.getElementById('auth-username')?.value?.trim();
     if (!email || !password) return alert('Заполни email и пароль.');
-    if (mode === 'reg' && !username) return alert('Введи ник для регистрации!');
     try {
-        if (mode === 'reg') {
-            const { error } = await _supabase.auth.signUp({ email, password, options: { data: { username } } });
-            if (error) throw error;
-            alert('Регистрация отправлена. Если включено подтверждение email, проверь почту.');
-        } else if (mode === 'login') {
+        if (mode === 'login') {
             const { error } = await _supabase.auth.signInWithPassword({ email, password });
             if (error) throw error;
         } else {
