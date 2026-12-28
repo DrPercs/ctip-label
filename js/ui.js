@@ -1,15 +1,18 @@
 window.currentMode = 'login';
-function showPage(pageId) {
+function showPage(pageId,option) {
     document.querySelectorAll('.page').forEach(page => page.classList.remove('active'));
     const page = document.getElementById(pageId);
     if (!page) { console.warn('Unknown page:', pageId); return; }
     page.classList.add('active');
+    window.hubPage?.(pageId,option);
     if(pageId==='seller'){
         document.getElementById('engineering-orders-container')?.replaceChildren();
-        mountSellerStudio(page);
+        mountSellerStudio(page,false,option);
     }else document.getElementById('seller')?.replaceChildren();
     if (pageId === 'feed' && window.fetchPosts) fetchPosts();
-    if (pageId === 'network' && window.loadCtipNetwork) loadCtipNetwork();
+    if (pageId === 'network' && window.loadCtipNetwork) loadCtipNetwork().then(()=>{
+        if(option==='notifications'&&page.classList.contains('active'))page.querySelector('[data-social-tab="notifications"]')?.click();
+    });
     if (pageId === 'ctip-store' && window.fetchCtipStore) fetchCtipStore();
     if (pageId === 'profile' && window.fetchMyPosts) fetchMyPosts();
     if (pageId === 'requests' && window.fetchRequests) fetchRequests();

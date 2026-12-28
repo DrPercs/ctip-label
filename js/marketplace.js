@@ -71,6 +71,12 @@ function mountMarket(root, kind, get, render, activate) {
                     actions.append(link,button); card.appendChild(actions);
                 }
                 if (activate) activate(card, item);
+                if(!library&&card.querySelectorAll){
+                    const more=marketNode('details',null,'hub-more');
+                    more.append(marketNode('summary',service?'Details & booking':'Details & licenses'));
+                    for(const n of card.querySelectorAll('.ctip-store-buy-actions,[data-buy],[data-eng-order],.market-actions'))more.append(n);
+                    card.append(more);
+                }
             });
             const added=Array.from(grid.children).slice(start);
             if(library)page.items.forEach((x,i)=>marketReview(added[i],'product','beat',x));
@@ -142,11 +148,9 @@ function mountCategories(legacy, kind, mini = false, studioTab = '') {
     const categories = product ?
         {loops:'Loops',samples:'Samples',drum_kits:'Drum kits',presets:'Presets',projects:'Project files',resources:'Resources',bundles:'Bundles'} :
         {audio:'Audio',design:'Design',video:'Video',media:'Media',promotion:'Promotion',management:'Management',studio:'Studio',events:'Live & events'};
-    const labels = studioTab ? (product ?
-        {mine:'My packs',sales:'Sales',publish:'+ Publish pack'} :
-        {mine:'My services',inbox:'Received briefs',publish:'+ Offer service'}) : product ?
-        {legacy:'Beats',catalog:'Packs',history:'My downloads',sales:'Sales',mine:'My packs',stats:'Seller stats',publish:'+ Publish pack'} :
-        {legacy:'Mix & master',catalog:'Creative services',history:'Sent briefs',inbox:'Received briefs',mine:'My listings',stats:'Seller stats',publish:'+ Offer service'};
+    const labels = studioTab ? (['sales','inbox','active'].includes(studioTab)?{}:{mine:'Listings',publish:product?'+ Publish pack':'+ Offer service'}) : product ?
+        {legacy:'Beats',catalog:'Packs',history:'My downloads'} :
+        {legacy:'Mix & master',catalog:'Creative services',history:'Sent briefs'};
     const base = (mini ? '/miniapp/api' : 'https://ctip-bot.onrender.com/api/ctip')+'/market/'+kind+'/';
     const esc = value => String(value??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
     const options = Object.entries(categories).map(([v,label])=>'<option value="'+v+'">'+label+'</option>').join('');
@@ -374,6 +378,12 @@ function mountCategories(legacy, kind, mini = false, studioTab = '') {
                 }
             }
             if(tab==='history')marketReview(el,kind,kind,x);
+            if(browse){
+                const more=marketNode('details',null,'hub-more');
+                more.append(marketNode('summary',tab==='mine'?'••• Manage':product?'Details & license':'Details & booking'));
+                for(const node of Array.from(el.children).slice(3))more.append(node);
+                el.append(more);
+            }
             items.append(el);
         }
         let start=0,params='',seq=0;
@@ -526,7 +536,11 @@ async function marketCardExtras(kind,source,rows,nodes){
             details.ontoggle=()=>{if(details.open&&!loaded&&!more.disabled)next();};
             more.onclick=next;box.append(details);
         }
-        if(source===kind)el.querySelector('.ms-controls').before(box);else el.append(box);
+        const inside=el.querySelector('.hub-more');
+        if(inside){
+            for(const node of box.querySelectorAll('audio,.ct-score'))el.insertBefore(node,inside);
+            inside.append(box);
+        }else el.append(box);
     });
 }
 function marketStats(parent,items,product){
@@ -543,7 +557,7 @@ function marketStats(parent,items,product){
     }
 }
 
-function mountSellerStudio(root,mini=false){
+function mountSellerStudio(root,mini=false,initial){
     const el=marketNode;
     const shell=el('section',null,'seller-studio');
     shell.innerHTML=`<style>
@@ -560,7 +574,7 @@ function mountSellerStudio(root,mini=false){
 </style><small>CTIP / MARKETPLACE</small><h2>Seller Studio</h2><div class="ss-row"></div><div></div>`;
     root.replaceChildren(shell);
     const nav=shell.querySelector('.ss-row'),host=shell.lastElementChild;
-    const tabs={home:'Overview',product:'Packs',service:'Services',orders:'Orders',beat:'Beats',mix:'Mix & master',feedback:'Reviews'};
+    const tabs={home:'Overview',listings:'Listings',orders:'Orders',feedback:'Reviews'};
     function button(parent,title,fn){
         const b=el('button',title);b.type='button';b.onclick=fn;parent.append(b);return b;
     }
@@ -580,8 +594,19 @@ function mountSellerStudio(root,mini=false){
     async function read(path){return (await sellerFetch('market/product/'+path)).json();}
     async function draw(tab,sub='mine'){
         if(!shell.isConnected)return;
-        for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.tab===tab));
+        if(tab==='orders'){tab='service';sub='inbox'}
+        if(tab==='listings')tab='product';
+        const orders=['inbox','active','orders','sales'].includes(sub);
+        const parent=['home','feedback'].includes(tab)?tab:orders?'orders':'listings';
+        for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.tab===parent));
         const panel=el('div','Loading…');host.replaceChildren(panel);
+        if(parent==='orders'||parent==='listings'){
+            const picker=el('select');picker.setAttribute('aria-label',orders?'Order type':'Listing type');
+            for(const [id,title] of Object.entries({product:'Packs',service:'Creative services',beat:'Beats',mix:'Mix & master'}))
+                picker.add(new Option(title,id,false,id===tab));
+            picker.onchange=()=>draw(picker.value,orders?({product:'sales',service:'inbox'}[picker.value]||'orders'):'mine');
+            host.prepend(picker);
+        }
         try{
             if(tab==='home'){
                 const {tasks,totals}=await read('overview');
@@ -589,17 +614,13 @@ function mountSellerStudio(root,mini=false){
                 panel.replaceChildren(el('h3','Open orders'),actions,el('p','Open disputes · '+count(tasks.disputes)),el('h3','Completed orders · all time'),grid);
                 function count(n){return n===100?'100+':n}
                 button(actions,'Service briefs · '+count(tasks.briefs),()=>draw('service','active'));
-                button(actions,'Engineering · '+count(tasks.mixing),()=>draw('mix'));
+                button(actions,'Engineering · '+count(tasks.mixing),()=>draw('mix','orders'));
                 button(actions,'Paid beats · '+count(tasks.beats),()=>draw('beat','orders'));
                 marketStats(grid,totals,true);marketStats(grid,totals,false);
-            }else if(tab==='orders'){
-                const row=el('div',null,'ss-row');panel.replaceChildren(row);
-                for(const [label,dest,view] of [['Pack sales','product','sales'],['Received briefs','service','inbox'],['Beat orders','beat','orders'],['Engineering orders','mix']])
-                    button(row,label,()=>draw(dest,view));
             }else if(tab==='product'||tab==='service'){
                 const legacy=el('div');panel.replaceChildren(legacy);mountCategories(legacy,tab,mini,sub);
-            }else if(tab==='beat')await sellerBeats(panel,sellerFetch,sub==='orders');
-            else if(tab==='mix')await mixing(panel);
+            }else if(tab==='beat')await sellerBeats(panel,sellerFetch,orders,sub==='upload');
+            else if(tab==='mix')await mixing(panel,orders);
             else{
                 const filter=el('select'),list=el('div');filter.setAttribute('aria-label','Review category');
                 for(const [key,name] of Object.entries({'':'All reviews',product:'Packs',service:'Services',beat:'Beats',engineering:'Mix & master'}))filter.add(new Option(name,key));
@@ -625,7 +646,7 @@ function mountSellerStudio(root,mini=false){
             }
         }catch(e){panel.replaceChildren(el('p',e.message));button(panel,'Retry',()=>draw(tab,sub))}
     }
-    async function mixing(panel){
+    async function mixing(panel,ordersOnly){
         if(mini)await ensureSession();
         const rows=await engineeringApi('/orders?view=engineer');
         if(!panel.isConnected)return;
@@ -638,14 +659,16 @@ function mountSellerStudio(root,mini=false){
  <button class="btn btn-fill" type="submit">PUBLISH / UPDATE SERVICE</button></form>`;
         const form=editor.querySelector('form');
         panel.replaceChildren(editor,el('h3','Engineering orders'));
+        editor.open=!ordersOnly;editor.hidden=ordersOnly;
         const orders=rows.filter(o=>o.is_engineer);
         if(!orders.length)panel.append(el('p','No engineering orders yet.'));
         for(const o of orders){
             const card=el('article');
             card.append(el('small',o.status),el('h3',o.service_type.replaceAll('_',' ')),el('p',o.brief));
-            button(card,'Manage order',()=> (mini?viewMiniEngineeringOrder:openEngineeringOrderDetails)(o.id,panel,()=>draw('mix')));
+            button(card,'Manage order',()=> (mini?viewMiniEngineeringOrder:openEngineeringOrderDetails)(o.id,panel,()=>draw('mix','orders')));
             panel.append(card);
         }
+        if(ordersOnly)return;
         form.hidden=true;
         await serviceManager(form,engineeringApi);
         if(!form.elements.is_active){editor.replaceChildren(el('p','Engineering settings unavailable. Check your Engineer role.'));return}
@@ -661,10 +684,13 @@ function mountSellerStudio(root,mini=false){
         };
     }
     for(const [key,name] of Object.entries(tabs))button(nav,name,()=>draw(key)).dataset.tab=key;
-    draw('home');
+    if(initial==='upload')draw('beat','upload');
+    else if(initial==='engineering')draw('mix','orders');
+    else if(initial==='product'||initial==='service')draw(initial,'publish');
+    else draw(initial||'home');
 }
 
-async function sellerBeats(content,sellerFetch,ordersFirst){
+async function sellerBeats(content,sellerFetch,ordersFirst,uploadFirst){
     const esc = value => String(value??'').replace(/[&<>"']/g,x=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[x]));
 async function updateStudioBeat(beatId,form){
  if(!form.reportValidity())return;
@@ -703,7 +729,7 @@ async function loadStudio(){
 
   const releases='<h3>My beats · latest 100</h3><div class="ss-grid">'+(beatCards||'<p>No beats yet.</p>')+'</div>';
   const sales='<h3>Beat orders · latest 50</h3><div class="ss-grid">'+(orderCards||'<p>No incoming orders yet.</p>')+'</div>';
-  content.innerHTML=(ordersFirst?sales+releases:releases+sales)+upload;
+  content.innerHTML=ordersFirst?sales:'<details class="hub-more" '+(uploadFirst?'open':'')+'><summary>+ Upload beat</summary>'+upload+'</details>'+releases;
   content.querySelectorAll('[data-toggle-beat]').forEach(btn=>btn.addEventListener('click',()=>toggleBeatVisibility(btn.dataset.toggleBeat,btn)));
   content.querySelectorAll('[data-edit-beat]').forEach(form=>form.addEventListener('submit',event=>{event.preventDefault();updateStudioBeat(form.dataset.editBeat,form);}));
   const uploadForm=content.querySelector('#studio-upload-form');
@@ -719,4 +745,142 @@ async function loadStudio(){
  }catch(e){content.innerHTML='<div class="empty">'+esc(e.message||'Could not load CTIP Studio.')+'</div>';}
 }
 await loadStudio();
+}
+
+function initHub(mini){
+ const el=marketNode,site=!mini;
+ const groups=mini?{
+ home:{home:'Home',about:'About'},store:{store:'Store',engineering:'Services',requests:'Requests'},
+ community:{community:'Network',collaborations:'Collabs',messages:'Messages'},
+ account:{account:'Profile',studio:'Seller Studio',orders:'Orders',wallet:'Wallet'}
+ }:{
+ home:{home:'Home',feed:'Posts',event:'Events',apply:'Join'},
+ 'ctip-store':{'ctip-store':'Store',engineering:'Services',requests:'Requests'},
+ network:{network:'Network',collabs:'Collabs',messages:'Messages'},
+ profile:{profile:'Profile',seller:'Seller Studio'}
+ };
+ const [home,market,community,profile]=Object.keys(groups),studio=mini?'studio':'seller';
+ const bar=el('nav',null,'hub-bar'),sub=el('div',null,'hub-sub'),tools=el('div',null,'hub-tools');
+ const paths={Home:'M3 10 12 3l9 7v11h-6v-8H9v8H3Z',Market:'M4 8h16l1 13H3ZM8 10V7a4 4 0 0 1 8 0v3',Create:'M12 5v14M5 12h14',Community:'M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21a8 7 0 0 1 16 0M18 5q6 4 0 7l4 5',Profile:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0Z',Menu:'M4 6h16M4 12h16M4 18h16',Messages:'M3 4h18v13H9l-6 4Z',Alerts:'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4ZM10 21h4'};
+ function btn(parent,name,fn,icon=false){
+  const b=el('button');b.type='button';b.title=name;b.setAttribute('aria-label',name);
+  if(icon)b.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+paths[name]+'"/></svg>';
+  b.append(el('span',name));b.onclick=fn;parent.append(b);return b;
+ }
+ const header=document.querySelector(mini?'header.top':'body>header');
+ header.children[0].after(tools);document.body.append(bar);
+ const main=document.querySelector('main');
+ if(mini)main.before(sub);else main.prepend(sub);
+ const dialog=el('dialog',null,'hub-dialog');document.body.append(dialog);
+ function go(id,option){
+  if(dialog.open)dialog.close();
+  if((id==='messages'&&site)||id==='collabs'){
+   showPage('profile');
+   const target=document.getElementById(id==='messages'?'ctip-messages-panel':'ctip-collaborations-panel');
+   if(target.hidden)document.getElementById('ctip-account-link-panel').scrollIntoView();
+   else target.scrollIntoView();
+   return;
+  }
+  if(mini)switchTab(id,option);else showPage(id,option);
+ }
+ if(site)btn(bar,'Menu',()=>document.body.classList.toggle('slim'),true);
+ for(const [name,id] of Object.entries({Home:home,Market:market,Create:'create',Community:community,Profile:profile})){
+  btn(bar,name,id==='create'?create:()=>go(id),true).dataset.group=id;
+ }
+ btn(tools,'Messages',()=>go('messages'),true);
+ btn(tools,'Alerts',()=>go(community,'notifications'),true);
+ async function identity(){
+  try{
+   const a=mini?(await ensureSession()).account:await accountLinkRequest('/link-status');
+   const roles=(a.ctip_roles||a.roles||[]).map(r=>r.toLowerCase());
+   return {name:a.ctip_name||a.name,linked:!!(a.public_id||a.ctip_id),roles,has:r=>roles.includes(r)||roles.includes('admin')};
+  }catch{return {roles:[],has:()=>false}}
+ }
+ async function create(){
+  dialog.replaceChildren(el('h2','Create'));btn(dialog,'Close ×',()=>dialog.close()).className='hub-close';
+  const menu=el('div','Checking profile…');dialog.append(menu);dialog.showModal();
+  const a=await identity();menu.replaceChildren();
+  const add=(name,id,option)=>btn(menu,name,()=>go(id,option));
+  if(a.linked){
+   if(a.has('beatmaker'))add('Upload beat',studio,'upload');
+   if(a.roles.length){add('Publish pack',studio,'product');add('Offer service',studio,'service')}
+   if(a.has('engineer'))add('Mix & master',studio,'mix');
+   if(a.has('artist'))add('Create request','requests','new');
+   add('Start collaboration',mini?'collaborations':'collabs');
+  }else menu.append(el('p','Sign in and connect your CTIP ID to publish.'));
+  if(site&&['artist','admin'].includes(window.userRole))btn(menu,'Publish release',()=>{go(profile);document.getElementById('publish-heading').scrollIntoView()});
+  add('Profile & roles',profile);
+ }
+ async function dashboard(root){
+  const box=el('section',null,'hub-home');root.replaceChildren(box);
+  box.append(el('small','CTIP / MORE THAN MUSIC'),el('h1','Find your sound.'));
+  const a=await identity();if(!box.isConnected)return;
+  if(a.linked)box.lastChild.textContent='Welcome, '+(a.name||'creator')+'.';
+  const grid=el('div',null,'hub-grid');box.append(grid);
+  function tile(title,desc,id,option){
+   const b=btn(grid,title,()=>go(id,option));b.append(el('small',desc+' ↗'));return b;
+  }
+  if(a.has('engineer'))tile('Engineering','Manage client orders',studio,'engineering');
+  if(a.has('beatmaker'))tile('Beat requests','Find artists looking for beats','requests');
+  if(a.has('artist')||!a.linked){tile('Explore beats','Preview the catalog',market);tile('Find a creator','Browse services','engineering')}
+  if(a.linked&&a.roles.length)tile('Seller Studio','Sales, tasks and reviews',studio);
+  tile('Community','Discover members',community);
+  if(!a.linked)tile('Join CTIP','Set up your profile',profile);
+  const preview=el('a','Explore the ecosystem ↗');preview.href=mini?'/hub-preview':'/ecosystem-preview.html';box.append(preview);
+  if(!a.linked||!a.roles.length){
+   try{
+    const res=await fetch(marketBase('product')+'catalog?view=catalog');
+    if(!res.ok||!box.isConnected)return;
+    const {items}=await res.json();
+    if(!items?.length)return;
+    const recent=el('div',null,'hub-grid');
+    box.append(el('h3','New in Store'),recent);
+    for(const item of items.slice(0,3)){
+     const b=btn(recent,item.title,()=>{
+      go(market);
+      const scope=document.getElementById(mini?'content':market);
+      scope.querySelector('[data-panel="catalog"]')?.click();
+      const f=scope.querySelector('.ms-filter');
+      if(f&&/^[a-zA-Z0-9 .-]{1,80}$/.test(item.title)){f.elements.q.value=item.title;f.requestSubmit()}
+     });
+     b.append(el('small',item.name||'CTIP creator'));
+    }
+   }catch{}
+   return;
+  }
+  try{
+   const headers={};
+   if(site)headers.Authorization='Bearer '+(await _supabase.auth.getSession()).data.session.access_token;
+   const res=await fetch(marketBase('product')+'overview',{headers,cache:'no-store'});
+   if(!res.ok||!box.isConnected)return;
+   const {tasks,totals}=await res.json();
+   const n=x=>x===100?'100+':x;
+   const stats=el('div',null,'hub-stats');
+   stats.append(el('small','YOUR WORK'),el('p',totals.reduce((sum,t)=>sum+Number(t.paid)+Number(t.free),0)+' completed orders · '+n(tasks.briefs)+' active briefs · '+n(tasks.mixing)+' engineering orders'));
+   btn(stats,'View orders →',()=>go(studio,'orders'));grid.before(stats);
+  }catch{}
+ }
+ window.hubPage=(id,option)=>{
+  const key=id==='request-detail'?'requests':id;
+  const group=Object.keys(groups).find(g=>key in groups[g]);
+  for(const b of bar.children)b.setAttribute('aria-current',group===b.dataset.group?'page':'false');
+  sub.replaceChildren();
+  for(const [dest,label] of Object.entries(groups[group]||{}))btn(sub,label,()=>go(dest)).setAttribute('aria-current',dest===key?'page':'false');
+  window.scrollTo(0,0);
+  if(id==='home')dashboard(mini?content:document.getElementById('home'));
+  if(site&&id==='requests')document.querySelector('.request-create-panel').open=option==='new';
+ };
+ if(site){
+  window.hubPage('home');
+  _supabase.auth.onAuthStateChange?.(event=>{
+   if(event==='SIGNED_OUT'){
+    dialog.close();
+    document.getElementById('seller').replaceChildren();
+    document.getElementById('home').replaceChildren();
+    setTimeout(()=>showPage('home'),0);
+   }else if(event==='SIGNED_IN'&&document.getElementById('home').classList.contains('active')){
+    setTimeout(()=>dashboard(document.getElementById('home')),0);
+   }
+  });
+ }
 }

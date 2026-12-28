@@ -9,6 +9,47 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
     <link rel="stylesheet" href="style.css">
+<style>
+html{scroll-padding-top:95px;scroll-padding-bottom:100px}
+.hub-bar,.hub-tools,.hub-sub{display:flex;gap:6px;align-items:center}
+.hub-bar{position:fixed;z-index:101;background:#0d0d10;border:1px solid #25252a;padding:10px}
+:is(.hub-bar,.hub-tools,.hub-sub,.hub-dialog,.hub-home) button{font:600 14px Inter,system-ui;color:#bdbdc6;background:none;display:flex;align-items:center;gap:12px;padding:12px;border:0;border-radius:12px;cursor:pointer;text-transform:none;letter-spacing:normal;width:auto}
+:is(.hub-bar,.hub-tools,.hub-sub,.hub-dialog,.hub-home) button:is(:hover,[aria-current=page]){color:white;background:#24242a}
+.hub-bar [aria-current=page] svg,.hub-home small{color:#ff5966}
+.hub-bar button[data-group=create]{background:#ce2036;color:white}
+.hub-tools{margin-left:auto;margin-right:12px}.hub-tools button{padding:7px}.hub-tools span{display:none}
+.hub-sub{overflow:auto;margin:12px 0}.hub-sub button{white-space:nowrap;font-size:13px;padding:10px 12px}
+.hub-dialog{position:fixed;inset:0;margin:auto;background:#141417;color:white;width:min(92vw,400px);border:1px solid #37373d;border-radius:22px;padding:26px;box-sizing:border-box}
+.hub-dialog::backdrop{background:#000b;backdrop-filter:blur(6px)}
+.hub-dialog div{margin-top:20px}.hub-dialog div button{width:100%;border-top:1px solid #29292e;color:white}
+.hub-dialog .hub-close{position:absolute;right:14px;top:15px}
+.hub-home{margin:24px auto;text-align:left;max-width:1100px;padding:clamp(18px,4vw,48px);background:radial-gradient(ellipse at 100% 0,#66112066,transparent 58%),#101013;border:1px solid #29292f;border-radius:22px}
+.hub-home h1{font:900 clamp(32px,5vw,76px)/1.04 Inter,system-ui;letter-spacing:-.05em;overflow-wrap:anywhere;margin:16px 0 28px;color:white}
+.hub-home small{font:600 11px/1.5 monospace;letter-spacing:.08em}
+.hub-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(215px,100%),1fr));gap:12px;margin:20px 0}
+.hub-grid button{flex-direction:column;align-items:start;color:white;font-size:18px;border:1px solid #323238;background:#19191e;text-align:left;padding:22px}
+.hub-grid small,.hub-home a{color:#b4b4bd;letter-spacing:0;font:13px system-ui}
+.hub-stats{padding-left:16px;border-left:3px solid #e42b42;color:#ddd}.hub-stats p{margin:8px 0}.hub-stats button{padding:6px;color:white}
+.hub-more{margin:12px 0;padding:10px;border-top:1px solid #343438;color:#ddd}.hub-more summary,.request-create-panel summary{cursor:pointer;padding:9px 0;font-weight:bold}
+.hub-more[open]>summary{color:#ff7984}.hub-more button{margin:6px 0}
+body>header{height:72px;min-height:0;flex-wrap:nowrap;gap:4px;padding:0 3%}
+body>main{padding:76px 4% 100px}body>main .page{padding:14px 0;min-height:70vh}
+header.top{display:flex;align-items:center}.hub-mini{padding-bottom:calc(95px + env(safe-area-inset-bottom))}
+@media(min-width:901px){
+body:not(.hub-mini){--rail:194px}body.slim{--rail:76px}
+body>main{margin-left:var(--rail)}
+body:not(.hub-mini) .hub-bar{top:72px;bottom:0;left:0;flex-direction:column;align-items:stretch;width:var(--rail);box-sizing:border-box}
+.slim .hub-bar span{display:none}.slim .hub-bar button{justify-content:center}
+}
+@media(max-width:900px){
+.hub-bar{bottom:0;left:0;right:0;justify-content:space-around;gap:0;padding:7px 3px calc(7px + env(safe-area-inset-bottom))}
+.hub-bar button{flex-direction:column;gap:4px;font-size:10px;min-width:50px;padding:7px}
+.hub-bar [aria-label=Menu],body>header .profile-header-text{display:none}
+body>header .logo{font-size:20px}body>header .btn{font-size:11px;padding:9px}.hub-tools{margin-right:0}
+}
+.hub-mini .hub-bar{bottom:0;left:0;right:0;justify-content:space-around;padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+.hub-mini .hub-bar button{flex-direction:column;gap:4px;font-size:11px}
+</style>
 </head>
 <body>
 
@@ -16,19 +57,6 @@
 
 <header>
     <a href="#" class="logo" onclick="showPage('home')">CTIP</a>
-
-    <nav class="nav-center">
-        <a href="#" onclick="showPage('home')" class="active">Главная</a>
-        <a href="#" onclick="showPage('feed')">POSTS</a>
-        <a href="#" onclick="showPage('network')">NETWORK</a>
-        <a href="#" onclick="showPage('ctip-store')">CTIP STORE</a>
-        <a href="#" onclick="showPage('seller')">SELLER STUDIO</a>
-        <a href="#" onclick="showPage('requests')">REQUESTS</a><a href="#" onclick="showPage('engineering')">SERVICES</a>
-        <a href="#" id="create-ref-btn" onclick="showPage('requests')" style="display:none; color:var(--accent)">+ CREATE REF</a>
-        <a href="#" onclick="showPage('event')" style="color: var(--accent); font-weight: 900;">[ EVENT ]</a>
-        <a href="#" onclick="showPage('apply')">Вакансии</a>
-        <a href="/ecosystem-preview.html" target="_blank" rel="noopener">HUB PREVIEW ↗</a>
-    </nav>
 
     <div class="nav-right" id="auth-buttons">
         <!-- 🔥 ФИКС: передаём режим -->
@@ -81,7 +109,7 @@
                 <p><code id="ctip-link-command"></code></p>
                 <p class="form-hint">The code can be used once. Never share it with anyone else.</p>
             </div>
-        </section>
+        </details>
 
         <section class="publish-panel" id="ctip-messages-panel" hidden>
             <h3>CTIP MESSAGES</h3>
@@ -261,7 +289,7 @@
             <option value="all">All requests</option>
         </select>
     </div>
-    <section class="publish-panel request-create-panel">
+    <details class="publish-panel request-create-panel"><summary>+ Create request</summary>
         <h3>CREATE A REQUEST</h3>
         <p class="form-hint">Requires a linked CTIP account with the Artist role.</p>
         <form id="create-request-form">
@@ -422,5 +450,6 @@
         © CTIP LABEL 2026 / ALL RIGHTS RESERVED
     </div>
 </footer>
+<script>initHub(false)</script>
 </body>
 </html>
