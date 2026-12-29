@@ -236,7 +236,7 @@ async function loadCtipLinkStatus() {
     try {
         const status = await accountLinkRequest('/link-status');
         if (status.linked) {
-            setAccountLinkMessage('Connected to CTIP' + (status.ctip_id ? ' · ' + status.ctip_id : '') + '. Your existing accounts are linked.');
+            setAccountLinkMessage((ctipRu ? 'Аккаунты связаны' : 'Accounts linked') + (status.ctip_id ? ' · ' + status.ctip_id : ''));
             if (profileArea) {
                 const details = [
                     status.ctip_name || 'CTIP Member',

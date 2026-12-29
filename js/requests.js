@@ -20,7 +20,7 @@ async function requestsApi(path = '', options = {}) {
     let data = null;
     try { data = raw ? JSON.parse(raw) : null; } catch (_) {}
     if (!response.ok) {
-        const message = data?.message || data?.error || raw || 'CTIP Requests is temporarily unavailable.';
+        const message = data?.message || data?.error || raw || ctipText('CTIP Requests is temporarily unavailable.');
         throw new Error(message);
     }
     return data;
@@ -28,7 +28,7 @@ async function requestsApi(path = '', options = {}) {
 
 function requestAuthorLabel(request) {
     const author = request.author || {};
-    return (author.name || 'CTIP Member') + (author.ctip_id ? ' · ' + author.ctip_id : '');
+    return (author.name || ctipText('CTIP Member')) + (author.ctip_id ? ' · ' + author.ctip_id : '');
 }
 
 function requestCard(request, owner = false) {
@@ -42,10 +42,10 @@ function requestCard(request, owner = false) {
         '</small><small>' + status + '</small></div>' +
         '<h3>' + requestEscape(request.title) + '</h3>' +
         '<p>' + requestEscape(request.description) + '</p>' +
-        '<div class="request-meta"><span>' + requestEscape(request.genre || 'Any genre') +
-        '</span><span>' + requestEscape(request.bpm_range || 'Any BPM') + '</span></div>' +
-        (request.mood ? '<p class="form-hint">MOOD: ' + requestEscape(request.mood) + '</p>' : '') +
-        (request.budget_note ? '<p class="form-hint">BUDGET: ' + requestEscape(request.budget_note) + '</p>' : '') +
+        '<div class="request-meta"><span>' + requestEscape(request.genre || ctipText('Any genre')) +
+        '</span><span>' + requestEscape(request.bpm_range || ctipText('Any BPM')) + '</span></div>' +
+        (request.mood ? '<p class="form-hint">' + ctipText('MOOD: ') + requestEscape(request.mood) + '</p>' : '') +
+        (request.budget_note ? '<p class="form-hint">' + ctipText('BUDGET: ') + requestEscape(request.budget_note) + '</p>' : '') +
         reference +
         '<div class="track-actions"><button class="btn btn-outline" type="button" data-request-open="' + id + '">' + ctipText('OPEN REQUEST') + '</button>' +
         (owner && request.status === 'open'
@@ -103,11 +103,11 @@ async function createRequest() {
     if (!form || !form.reportValidity()) return;
     const button = form.querySelector('button[type="submit"]');
     const payload = Object.fromEntries(new FormData(form).entries());
-    if (button) { button.disabled = true; button.textContent = 'PUBLISHING…'; }
+    if (button) { button.disabled = true; button.textContent = ctipText('PUBLISHING…'); }
     try {
         await requestsApi('', { method: 'POST', body: JSON.stringify(payload) });
         form.reset();
-        alert('Your CTIP Request is now live.');
+        alert(ctipText('Your CTIP Request is now live.'));
         await fetchRequests();
     } catch (error) {
         alert(error.message);
@@ -125,7 +125,7 @@ async function openRequestDetails(requestId) {
     const actions = document.getElementById('request-detail-actions');
     if (!page || !title || !submissions) return;
     showPage('request-detail');
-    title.textContent = 'LOADING REQUEST…';
+    title.textContent = ctipText('LOADING REQUEST…');
     info.textContent = '';
     actions.innerHTML = '';
     submissions.innerHTML = '<p class="empty-state">' + ctipText('LOADING…') + '</p>';
@@ -134,10 +134,10 @@ async function openRequestDetails(requestId) {
         title.textContent = request.title;
         info.innerHTML = '<p>' + requestEscape(request.description) + '</p>' +
             '<div class="request-meta"><span>BY ' + requestEscape(requestAuthorLabel(request)) +
-            '</span><span>' + requestEscape(request.genre || 'Any genre') +
-            ' · ' + requestEscape(request.bpm_range || 'Any BPM') + '</span></div>' +
-            (request.mood ? '<p>MOOD: ' + requestEscape(request.mood) + '</p>' : '') +
-            (request.budget_note ? '<p>BUDGET: ' + requestEscape(request.budget_note) + '</p>' : '') +
+            '</span><span>' + requestEscape(request.genre || ctipText('Any genre')) +
+            ' · ' + requestEscape(request.bpm_range || ctipText('Any BPM')) + '</span></div>' +
+            (request.mood ? '<p>' + ctipText('MOOD: ') + requestEscape(request.mood) + '</p>' : '') +
+            (request.budget_note ? '<p>' + ctipText('BUDGET: ') + requestEscape(request.budget_note) + '</p>' : '') +
             (request.reference_url ? '<a class="request-reference" href="' + requestEscape(request.reference_url) +
             '" target="_blank" rel="noopener noreferrer">OPEN REFERENCE ↗</a>' : '');
         if (myRequestIds.has(request.id)) {
@@ -149,8 +149,8 @@ async function openRequestDetails(requestId) {
                 const preview = row.beat?.preview_path
                     ? '<audio controls preload="none" src="' + requestEscape(CTIP_REQUESTS_ORIGIN + row.beat.preview_path) + '"></audio>'
                     : '';
-                return '<article class="track-card"><small>BEAT BY: ' + requestEscape(row.beatmaker?.name || 'CTIP Beatmaker') +
-                    '</small><h3>' + requestEscape(row.beat?.title || 'Untitled') + '</h3>' +
+                return '<article class="track-card"><small>BEAT BY: ' + requestEscape(row.beatmaker?.name || ctipText('CTIP Beatmaker')) +
+                    '</small><h3>' + requestEscape(row.beat?.title || ctipText('Untitled')) + '</h3>' +
                     '<p class="form-hint">' + requestEscape(row.beat?.genre || '') +
                     (row.beat?.bpm ? ' · ' + requestEscape(row.beat.bpm) + ' BPM' : '') + '</p>' +
                     (row.message ? '<p>' + requestEscape(row.message) + '</p>' : '') + preview + '</article>';
@@ -163,7 +163,7 @@ async function openRequestDetails(requestId) {
             submissions.innerHTML = '<p class="empty-state">' + ctipText('THIS REQUEST IS CLOSED.') + '</p>';
         }
     } catch (error) {
-        title.textContent = 'REQUEST UNAVAILABLE';
+        title.textContent = ctipText('REQUEST UNAVAILABLE');
         submissions.innerHTML = '<p class="empty-state">' + requestEscape(error.message) + '</p>';
     }
 }
@@ -174,7 +174,7 @@ async function openRequestSubmit(requestId) {
     const message = document.getElementById('request-submit-message');
     const status = document.getElementById('request-submit-status');
     if (!modal || !select) return;
-    status.textContent = 'Loading your available CTIP Store beats…';
+    status.textContent = ctipText('Loading your available CTIP Store beats…');
     select.innerHTML = '';
     message.value = '';
     modal.style.display = 'flex';
@@ -182,12 +182,12 @@ async function openRequestSubmit(requestId) {
         const beats = await requestsApi('/my-beats');
         select.innerHTML = beats.map(beat =>
             '<option value="' + requestEscape(beat.id) + '">' +
-            requestEscape(beat.title) + ' · ' + requestEscape(beat.genre || 'Various') +
+            requestEscape(beat.title) + ' · ' + requestEscape(beat.genre || ctipText('Various')) +
             (beat.bpm ? ' · ' + requestEscape(beat.bpm) + ' BPM' : '') + '</option>'
         ).join('');
         status.textContent = beats.length
-            ? 'Choose one of your published, available beats.'
-            : 'No available beats. Publish a beat in CTIP Store first.';
+            ? ctipText('Choose one of your published, available beats.')
+            : ctipText('No available beats. Publish a beat in CTIP Store first.');
         select.disabled = !beats.length;
         document.getElementById('request-submit-confirm').disabled = !beats.length;
         document.getElementById('request-submit-confirm').onclick = () => submitRequestBeat(requestId);
@@ -204,13 +204,13 @@ async function submitRequestBeat(requestId) {
     const message = document.getElementById('request-submit-message')?.value?.trim() || '';
     if (!beatId) return;
     button.disabled = true;
-    button.textContent = 'SUBMITTING…';
+    button.textContent = ctipText('SUBMITTING…');
     try {
         await requestsApi('/' + encodeURIComponent(requestId) + '/submissions', {
             method: 'POST', body: JSON.stringify({ beat_id: beatId, message })
         });
         closeRequestSubmit();
-        alert('Beat submitted successfully.');
+        alert(ctipText('Beat submitted successfully.'));
         await openRequestDetails(requestId);
     } catch (error) {
         alert(error.message);
@@ -226,7 +226,7 @@ function closeRequestSubmit() {
 }
 
 async function closeCtipRequest(requestId) {
-    if (!confirm('Close this request? New submissions will no longer be accepted.')) return;
+    if (!confirm(ctipText('Close this request? New submissions will no longer be accepted.'))) return;
     try {
         await requestsApi('/' + encodeURIComponent(requestId) + '/close', { method: 'POST' });
         await fetchRequests();

@@ -33,7 +33,7 @@
             try {
                 const rows = await get('/shareables?kind=' + picker.value);
                 if (!picker.isConnected || revision !== version) return;
-                choices.replaceChildren(new Option(rows.length ? 'Select to add to draft' : 'No public items available', ''));
+                choices.replaceChildren(new Option(rows.length ? ctipText('Select to add to draft') : ctipText('No public items available'), ''));
                 for (const row of rows) choices.add(new Option(row.label, row.path));
                 choices.hidden = false;
             } catch (error) { picker.value = ''; report(error.message); }
@@ -42,7 +42,7 @@
         choices.onchange = () => {
             if (!choices.value) return;
             const draft = [text.value.trimEnd(), 'https://ctip-bot.onrender.com' + choices.value].filter(Boolean).join('\n');
-            if (draft.length > 4000) { report('Shorten your message to add a link.'); return; }
+            if (draft.length > 4000) { report(ctipText('Shorten your message to add a link.')); return; }
             text.value = draft;
             picker.value = '';
             choices.hidden = true;
@@ -53,8 +53,8 @@
     function preferenceButtons(row, archived) {
         const button = (action, label) => '<button type="button" class="btn btn-outline" data-pref="' + action +
             '" data-room="' + esc(row.id) + '">' + label + '</button>';
-        return (archived ? button('restore', 'Restore') : button('archive', 'Archive')) +
-            (row.muted ? button('unmute', 'Unmute') : button('mute', 'Mute 24h'));
+        return (archived ? button('restore', ctipText('Restore')) : button('archive', ctipText('Archive'))) +
+            (row.muted ? button('unmute', ctipText('Unmute')) : button('mute', ctipText('Mute 24h')));
     }
     function bindPreferences(list, post, reload, report) {
         list.querySelectorAll('[data-pref]').forEach(button => button.onclick = async () => {
@@ -69,12 +69,12 @@
     async function privateRequest(path, method = 'GET', body) {
         const headers = {};
         const { data: { session } } = await _supabase.auth.getSession();
-        if (!session?.access_token) throw Error('Sign in to CTIP first.');
+        if (!session?.access_token) throw Error(ctipText('Sign in to CTIP first.'));
         headers.Authorization = 'Bearer ' + session.access_token;
         const response = await fetch(CTIP_ACCOUNT_API + '/messages' + path, { method, headers, body, credentials:'same-origin', cache:'no-store' });
         if (!response.ok) {
             const text = await response.text();
-            throw Error(text.length < 200 && !text.startsWith('<') ? text : 'Could not complete this action.');
+            throw Error(text.length < 200 && !text.startsWith('<') ? text : ctipText('Could not complete this action.'));
         }
         if (path.endsWith('/audio')) {
             const blob = await response.blob();
@@ -86,7 +86,7 @@
     function messageActions(row) {
         const ref = esc(row.id);
         const pin = typeof row.pinned === 'boolean' ?
-            '<button type="button" class="btn btn-outline" data-pin="' + ref + '" aria-pressed="' + row.pinned + '">' + (row.pinned ? 'Unpin' : 'Pin for me') + '</button>' : '';
+            '<button type="button" class="btn btn-outline" data-pin="' + ref + '" aria-pressed="' + row.pinned + '">' + (row.pinned ? ctipText('Unpin') : ctipText('Pin for me')) + '</button>' : '';
         const audio = row.audio ? '<button type="button" class="btn btn-outline" data-play-private="' + ref + '">Play audio · ' +
             (Number(row.audio.size)/1048576).toFixed(2) + ' MiB</button>' : '';
         return audio + pin;
@@ -104,7 +104,7 @@
             const item = file.files[0];
             caption.required = !item;
             remove.hidden = !item;
-            file.setCustomValidity(item && (!item.size || item.size > 20971520) ? 'Choose a non-empty file up to 20 MiB.' : '');
+            file.setCustomValidity(item && (!item.size || item.size > 20971520) ? ctipText('Choose a non-empty file up to 20 MiB.') : '');
             if (item) file.reportValidity();
         }
         file.onchange = selected;
@@ -118,14 +118,14 @@
             pins.querySelector('[data-pin-next]')?.remove();
             pins.insertAdjacentHTML('beforeend', page.items.map(row =>
                 '<article class="portfolio-item" style="overflow-wrap:anywhere;white-space:pre-wrap"><small>' +
-                (row.is_mine ? 'You' : 'Received') + ' · ' + esc(new Date(row.created_at).toLocaleString()) +
+                (row.is_mine ? ctipText('You') : ctipText('Received')) + ' · ' + esc(new Date(row.created_at).toLocaleString()) +
                 '</small><p>' + workCard(row.body) + '</p>' + messageActions(row) + '</article>').join('') ||
-                (offset ? '' : '<p>No personal pins in this chat.</p>'));
+                (offset ? '' : '<p>' + ctipText('No personal pins in this chat.') + '</p>'));
             if (page.has_more) {
                 const next = document.createElement('button');
                 next.dataset.pinNext = '1';
                 next.className = 'btn btn-outline';
-                next.textContent = 'More pins';
+                next.textContent = ctipText('More pins');
                 next.onclick = () => list(offset + page.items.length).catch(e => report(e.message));
                 pins.appendChild(next);
             }
@@ -150,7 +150,7 @@
                     chat.querySelectorAll('[data-pin]').forEach(other => {
                         if (other.dataset.pin !== msg) return;
                         other.setAttribute('aria-pressed',String(result.pinned));
-                        other.textContent = result.pinned ? 'Unpin' : 'Pin for me';
+                        other.textContent = result.pinned ? ctipText('Unpin') : ctipText('Pin for me');
                     });
                     if (!pins.hidden) await list();
                 } else {
@@ -181,14 +181,14 @@
         const message = form.elements.message.value.trim();
         const file = form.querySelector('input[type=file]').files[0];
         const path = '/conversations/' + encodeURIComponent(id) + '/messages';
-        if (!file && !message) throw Error('Write a message or attach audio.');
+        if (!file && !message) throw Error(ctipText('Write a message or attach audio.'));
         if (!file) return sendText(path, message);
         const data = new FormData();
         data.append('message',message);
         data.append('audio',file);
-        report('Checking and uploading audio…');
+        report(ctipText('Checking and uploading audio…'));
         await privateRequest(path, 'POST', data);
-        report('Audio sent.');
+        report(ctipText('Audio sent.'));
     }
     async function renderHistory(history, id, peerName, get, mark, report) {
         const base = '/conversations/' + encodeURIComponent(id);
@@ -202,16 +202,16 @@
                 const rows = await get(base + '/messages' + query);
                 if (!currentView()) return;
                 const cards = rows.map(row => '<article class="portfolio-item" style="overflow-wrap:anywhere;white-space:pre-wrap"><small>' +
-                    esc(row.is_mine ? 'You' : peerName) + ' · ' + esc(new Date(row.created_at).toLocaleString()) +
+                    esc(row.is_mine ? ctipText('You') : peerName) + ' · ' + esc(new Date(row.created_at).toLocaleString()) +
                     '</small><p>' + workCard(row.body) + '</p>' + messageActions(row) + '</article>').join('');
                 if (button) button.remove();
-                if (!cursor) history.innerHTML = cards || '<p>No messages yet.</p>';
+                if (!cursor) history.innerHTML = cards || '<p>' + ctipText('No messages yet.') + '</p>';
                 else history.insertAdjacentHTML('afterbegin', cards);
                 if (rows.length === 50) {
                     const older = document.createElement('button');
                     older.type = 'button';
                     older.className = 'btn btn-outline';
-                    older.textContent = 'Load older messages';
+                    older.textContent = ctipText('Load older messages');
                     older.onclick = () => page(rows[0], older);
                     history.prepend(older);
                 }
@@ -220,7 +220,7 @@
                 }
             } catch (error) {
                 if (button) button.disabled = false;
-                if (currentView()) report(error.message || 'Could not load messages.');
+                if (currentView()) report(error.message || ctipText('Could not load messages.'));
             }
         }
         await page();
@@ -241,21 +241,21 @@
         status('');
         const chat = $('ctip-messages-chat');
         chat.hidden = false;
-        chat.innerHTML = '<button class="btn btn-outline" type="button" id="ctip-chat-back">BACK TO INBOX</button> <button class="btn btn-outline" type="button" id="ctip-chat-refresh">REFRESH</button><h4>' + esc(peerName) + '</h4><button class="btn btn-outline" type="button" id="ctip-chat-block">BLOCK MEMBER</button> <button class="btn btn-outline" type="button" id="ctip-chat-report">REPORT</button><button type="button" class="btn btn-outline" data-pins-toggle aria-expanded="false">My pins</button><div data-pins-list hidden></div><div id="ctip-chat-history" class="request-list">Loading…</div><form id="ctip-chat-form" style="display:grid;gap:8px;margin-top:12px"><label>Share a public link<select data-share-kind style="width:100%"><option value="">Choose a source…</option><option value="mine">My beats</option><option value="store">Store previews</option><option value="portfolio">My public portfolio</option></select></label><select hidden data-share-items style="width:100%" aria-label="Add work to draft"></select><textarea name="message" rows="3" maxlength="4000" required placeholder="Write a message…"></textarea><label>Attach audio · MP3, WAV, FLAC · 20 MiB max<input type="file" name="audio" style="max-width:100%" accept=".mp3,.wav,.flac"></label><button hidden class="btn btn-outline" type="button" data-clear-audio>Remove audio</button><button class="btn btn-fill">SEND</button></form>';
+        chat.innerHTML = '<button class="btn btn-outline" type="button" id="ctip-chat-back">' + ctipText('BACK TO INBOX') + '</button> <button class="btn btn-outline" type="button" id="ctip-chat-refresh">' + ctipText('REFRESH') + '</button><h4>' + esc(peerName) + '</h4><button class="btn btn-outline" type="button" id="ctip-chat-block">' + ctipText('BLOCK MEMBER') + '</button> <button class="btn btn-outline" type="button" id="ctip-chat-report">' + ctipText('REPORT') + '</button><button type="button" class="btn btn-outline" data-pins-toggle aria-expanded="false">' + ctipText('My pins') + '</button><div data-pins-list hidden></div><div id="ctip-chat-history" class="request-list">' + ctipText('Loading…') + '</div><form id="ctip-chat-form" style="display:grid;gap:8px;margin-top:12px"><label>' + ctipText('Share a public link') + '<select data-share-kind style="width:100%"><option value="">' + ctipText('Choose a source…') + '</option><option value="mine">' + ctipText('My beats') + '</option><option value="store">' + ctipText('Store previews') + '</option><option value="portfolio">' + ctipText('My public portfolio') + '</option></select></label><select hidden data-share-items style="width:100%" aria-label="' + ctipText('Add work to draft') + '"></select><textarea name="message" rows="3" maxlength="4000" required placeholder="' + ctipText('Write a message…') + '"></textarea><label>' + ctipText('Attach audio · MP3, WAV, FLAC · 20 MiB max') + '<input type="file" name="audio" style="max-width:100%" accept=".mp3,.wav,.flac"></label><button hidden class="btn btn-outline" type="button" data-clear-audio>' + ctipText('Remove audio') + '</button><button class="btn btn-fill">' + ctipText('SEND') + '</button></form>';
         bindSharing(chat, api, status);
         bindPrivate(chat, conversationId, status);
         $('ctip-chat-refresh').onclick = loadChat;
         $('ctip-chat-back').onclick = () => showConversations();
         $('ctip-chat-block').addEventListener('click', async () => {
-            if (!confirm('Block this CTIP member? They will not be able to send messages to you.')) return;
-            try { await api('/blocks/' + encodeURIComponent(peerId), 'POST', {}); status('Member blocked.'); await showBlocks(); }
-            catch (error) { status(error.message || 'Could not block member.'); }
+            if (!confirm(ctipText('Block this CTIP member? They will not be able to send messages to you.'))) return;
+            try { await api('/blocks/' + encodeURIComponent(peerId), 'POST', {}); status(ctipText('Member blocked.')); await showBlocks(); }
+            catch (error) { status(error.message || ctipText('Could not block member.')); }
         });
         $('ctip-chat-report').addEventListener('click', async () => {
             const details = prompt('Describe the issue (10–2,000 characters). Reports are private and reviewed by CTIP admins.');
             if (!details) return;
-            try { await api('/reports', 'POST', {public_id: peerId, details}); status('Report submitted to CTIP Trust & Safety.'); }
-            catch (error) { status(error.message || 'Could not submit report.'); }
+            try { await api('/reports', 'POST', {public_id: peerId, details}); status(ctipText('Report submitted to CTIP Trust & Safety.')); }
+            catch (error) { status(error.message || ctipText('Could not submit report.')); }
         });
         chat.scrollIntoView({block: 'start'});
         loadChat();
@@ -268,7 +268,7 @@
                 form.reset();
                 if (activeConversation === conversationId) await loadChat();
             }
-            catch (error) { status(error.message || 'Could not send message.'); }
+            catch (error) { status(error.message || ctipText('Could not send message.')); }
             finally { button.disabled = false; }
         });
     }
@@ -287,7 +287,7 @@
     }
     async function showConversations(archived = false) {
         const token = resetChat();
-        const list = $('ctip-messages-list'); list.textContent = 'Loading inbox…';
+        const list = $('ctip-messages-list'); list.textContent = ctipText('Loading inbox…');
         try {
             const rows = [];
             let offset = 0, more = false;
@@ -303,13 +303,13 @@
             const renderRows = () => {
                 const term = (search?.value || '').trim().toLowerCase();
                 const filtered = rows.filter(row => !term || (row.peer.name + ' ' + row.peer.public_id).toLowerCase().includes(term));
-                list.innerHTML = '<h4>' + (archived ? 'Archive' : 'Inbox') + '</h4>' + (filtered.map(row => '<article class="portfolio-item"><strong>' + esc(row.peer.name) + '</strong><p class="form-hint">' + esc(row.peer.public_id) + '</p><p>' + messageHtml(row.last_message?.body || 'Conversation started') + '</p>' + (row.unread ? '<span class="tag">' + (row.unread_count >= 100 ? '99+' : row.unread_count || 1) + ' UNREAD</span>' : '') + '<button class="btn btn-outline" type="button" data-open-chat="' + esc(row.id) + '" data-peer-name="' + esc(row.peer.name) + '" data-peer-id="' + esc(row.peer.public_id) + '">OPEN CHAT</button>' + preferenceButtons(row, archived) + '</article>').join('') || '<p class="form-hint">No matching conversations.</p>');
+                list.innerHTML = '<h4>' + (archived ? ctipText('Archive') : ctipText('Inbox')) + '</h4>' + (filtered.map(row => '<article class="portfolio-item"><strong>' + esc(row.peer.name) + '</strong><p class="form-hint">' + esc(row.peer.public_id) + '</p><p>' + messageHtml(row.last_message?.body || ctipText('Conversation started')) + '</p>' + (row.unread ? '<span class="tag">' + (row.unread_count >= 100 ? '99+' : row.unread_count || 1) + ' UNREAD</span>' : '') + '<button class="btn btn-outline" type="button" data-open-chat="' + esc(row.id) + '" data-peer-name="' + esc(row.peer.name) + '" data-peer-id="' + esc(row.peer.public_id) + '">' + ctipText('OPEN CHAT') + '</button>' + preferenceButtons(row, archived) + '</article>').join('') || '<p class="form-hint">' + ctipText('No matching conversations.') + '</p>');
                 bindPreferences(list, (path, body) => api(path, 'POST', body),
                     () => token === view && showConversations(archived), status);
                 if (more) {
                     const next = document.createElement('button');
                     next.className = 'btn btn-outline';
-                    next.textContent = 'Load more conversations';
+                    next.textContent = ctipText('Load more conversations');
                     next.onclick = async () => {
                         next.disabled = true;
                         try { await load(); if (token === view) renderRows(); }
@@ -321,30 +321,30 @@
             };
             renderRows();
             if (search) search.oninput = renderRows;
-        } catch (error) { list.textContent = error.message || 'Could not load inbox.'; }
+        } catch (error) { list.textContent = error.message || ctipText('Could not load inbox.'); }
     }
     async function showRequests(box, requestId = '') {
         const token = resetChat();
-        const list = $('ctip-messages-list'); list.textContent = 'Loading requests…';
+        const list = $('ctip-messages-list'); list.textContent = ctipText('Loading requests…');
         try {
             const rows = await api('/requests?box=' + box + (requestId ? '&request_id=' + encodeURIComponent(requestId) : ''));
             if (view !== token) return;
             list.innerHTML = rows.map(row => '<article class="portfolio-item"><strong>' + esc(row.peer.name) + '</strong><p class="form-hint">' + esc(row.peer.public_id) + '</p><p>' + esc(row.initial_message) + '</p>' +
-                (box === 'incoming' ? '<button class="btn btn-fill" data-request-action="accept" data-id="' + esc(row.id) + '" data-peer-name="' + esc(row.peer.name) + '" data-peer-id="' + esc(row.peer.public_id) + '">ACCEPT</button> <button class="btn btn-outline" data-request-action="decline" data-id="' + esc(row.id) + '">DECLINE</button> <button class="btn btn-outline" data-safety="block" data-id="' + esc(row.peer.public_id) + '">BLOCK</button> <button class="btn btn-outline" data-safety="report" data-id="' + esc(row.peer.public_id) + '">REPORT</button>' :
-                '<button class="btn btn-outline" data-request-action="cancel" data-id="' + esc(row.id) + '">CANCEL</button>') + '</article>').join('') || '<p class="form-hint">No pending requests.</p>';
+                (box === 'incoming' ? '<button class="btn btn-fill" data-request-action="accept" data-id="' + esc(row.id) + '" data-peer-name="' + esc(row.peer.name) + '" data-peer-id="' + esc(row.peer.public_id) + '">' + ctipText('ACCEPT') + '</button> <button class="btn btn-outline" data-request-action="decline" data-id="' + esc(row.id) + '">' + ctipText('DECLINE') + '</button> <button class="btn btn-outline" data-safety="block" data-id="' + esc(row.peer.public_id) + '">' + ctipText('BLOCK') + '</button> <button class="btn btn-outline" data-safety="report" data-id="' + esc(row.peer.public_id) + '">' + ctipText('REPORT') + '</button>' :
+                '<button class="btn btn-outline" data-request-action="cancel" data-id="' + esc(row.id) + '">' + ctipText('CANCEL') + '</button>') + '</article>').join('') || '<p class="form-hint">' + ctipText('No pending requests.') + '</p>';
             list.querySelectorAll('[data-safety]').forEach(button => button.onclick = async () => {
                 button.disabled = true;
                 try {
                     if (button.dataset.safety === 'block') {
-                        if (!confirm('Block this member and hide their requests?')) return;
+                        if (!confirm(ctipText('Block this member and hide their requests?'))) return;
                         await api('/blocks/' + encodeURIComponent(button.dataset.id), 'POST', {});
                         await showRequests('incoming');
-                        status('Member blocked.');
+                        status(ctipText('Member blocked.'));
                     } else {
-                        const details = prompt('Describe the issue for CTIP Trust & Safety (10–2,000 characters).');
+                        const details = prompt(ctipText('Describe the issue for CTIP Trust & Safety (10–2,000 characters).'));
                         if (!details) return;
                         await api('/reports', 'POST', {public_id:button.dataset.id, details});
-                        status('Report submitted to CTIP Trust & Safety.');
+                        status(ctipText('Report submitted to CTIP Trust & Safety.'));
                     }
                 } catch (error) { status(error.message); }
                 finally { button.disabled = false; }
@@ -353,25 +353,25 @@
                 button.disabled = true;
                 try {
                     const result = await api('/requests/' + encodeURIComponent(button.dataset.id) + '/' + button.dataset.requestAction, 'POST', {});
-                    if (result.conversation_id) await showChat(result.conversation_id, button.dataset.peerName || 'Conversation', button.dataset.peerId || '');
+                    if (result.conversation_id) await showChat(result.conversation_id, button.dataset.peerName || ctipText('Conversation'), button.dataset.peerId || '');
                     else await showRequests(box);
-                } catch (error) { button.disabled = false; status(error.message || 'Could not update request.'); }
+                } catch (error) { button.disabled = false; status(error.message || ctipText('Could not update request.')); }
             }));
-        } catch (error) { list.textContent = error.message || 'Could not load requests.'; }
+        } catch (error) { list.textContent = error.message || ctipText('Could not load requests.'); }
     }
     async function showBlocks() {
         const token = resetChat();
-        const list = $('ctip-messages-list'); list.textContent = 'Loading blocked members…';
+        const list = $('ctip-messages-list'); list.textContent = ctipText('Loading blocked members…');
         try {
             const rows = await api('/blocks');
             if (view !== token) return;
-            list.innerHTML = rows.map(row => '<article class="portfolio-item"><strong>' + esc(row.name) + '</strong><p class="form-hint">' + esc(row.public_id) + '</p><button class="btn btn-outline" data-unblock="' + esc(row.public_id) + '">UNBLOCK</button></article>').join('') || '<p class="form-hint">You have not blocked anyone.</p>';
+            list.innerHTML = rows.map(row => '<article class="portfolio-item"><strong>' + esc(row.name) + '</strong><p class="form-hint">' + esc(row.public_id) + '</p><button class="btn btn-outline" data-unblock="' + esc(row.public_id) + '">' + ctipText('UNBLOCK') + '</button></article>').join('') || '<p class="form-hint">' + ctipText('You have not blocked anyone.') + '</p>';
             list.querySelectorAll('[data-unblock]').forEach(button => button.addEventListener('click', async () => {
                 button.disabled = true;
                 try { await api('/blocks/' + encodeURIComponent(button.dataset.unblock), 'DELETE'); await showBlocks(); }
-                catch (error) { button.disabled = false; status(error.message || 'Could not unblock member.'); }
+                catch (error) { button.disabled = false; status(error.message || ctipText('Could not unblock member.')); }
             }));
-        } catch (error) { list.textContent = error.message || 'Could not load blocked members.'; }
+        } catch (error) { list.textContent = error.message || ctipText('Could not load blocked members.'); }
     }
     async function sendRequest(event) {
         event.preventDefault();
@@ -382,16 +382,16 @@
                 public_id: $('ctip-message-target').value.trim(),
                 message: $('ctip-message-first').value.trim()
             });
-            form.reset(); status('Message request sent.');
+            form.reset(); status(ctipText('Message request sent.'));
             await showRequests('outgoing');
-        } catch (error) { status(error.message || 'Could not send request.'); }
+        } catch (error) { status(error.message || ctipText('Could not send request.')); }
         finally { button.disabled = false; }
     }
     window.openCtipMessage = async function(publicId) {
         const token = ++view;
         const dest = await api('/target?public_id=' + encodeURIComponent(publicId));
         if (view !== token) return;
-        if (dest.action === 'unavailable') throw Error('Messaging is unavailable for this member.');
+        if (dest.action === 'unavailable') throw Error(ctipText('Messaging is unavailable for this member.'));
         showPage('profile');
         await window.loadCtipMessages(dest);
     };
