@@ -449,6 +449,7 @@ body>header .logo{font-size:20px}body>header .btn{font-size:11px;padding:9px}.hu
             <h4 class="system-label">SYSTEM</h4>
             <a href="terms.html" class="footer-link">TERMS OF USE <span class="legal-draft-tag">DRAFT</span></a>
             <a href="privacy.html" class="footer-link">PRIVACY POLICY <span class="legal-draft-tag">DRAFT</span></a>
+            <button type="button" class="footer-link" style="background:none;border:none;padding:0;cursor:pointer" id="analytics-settings">ANALYTICS</button>
             <div class="system-status">
                 <span class="status-dot"></span>
                 SYSTEM ACTIVE / V.2.0
@@ -460,5 +461,57 @@ body>header .logo{font-size:20px}body>header .btn{font-size:11px;padding:9px}.hu
     </div>
 </footer>
 <script>initHub(false)</script>
+<aside hidden id="analytics-choice" style="position:fixed;bottom:calc(86px + env(safe-area-inset-bottom));right:4%;z-index:150;width:min(92%,360px);box-sizing:border-box;padding:16px;border:1px solid #444;border-radius:16px;background:#151518;color:white;font:14px/1.45 Inter,sans-serif">
+Allow CTIP to count page views with PostHog EU? No session recordings. <a style="color:#ff8994" href="privacy.html">Privacy</a>
+<div style="display:flex;gap:10px;margin-top:12px">
+<button class="btn" value="yes" type="button">Allow</button>
+<button class="btn" value="no" type="button">Decline</button>
+</div></aside>
+<script>
+(() => {
+  const key = 'ctip.analytics.v1';
+  const panel = document.getElementById('analytics-choice');
+  const settings = document.getElementById('analytics-settings');
+  const pages = new Set(['home','feed','network','profile','seller','ctip-store','requests','request-detail','engineering','event','apply']);
+  let choice, id, last;
+  try { choice = localStorage.getItem(key); } catch {}
+  function view() {
+    if (choice !== 'yes' || !window.crypto?.randomUUID) return;
+    const section = document.querySelector('.page.active')?.id;
+    if (!pages.has(section) || section === last) return;
+    last = section;
+    id ||= crypto.randomUUID();
+    fetch('https://eu.i.posthog.com/i/v0/e/', {
+      method:'POST', credentials:'omit', referrerPolicy:'no-referrer', keepalive:true,
+      headers:{'Content-Type':'text/plain;charset=UTF-8'},
+      body:JSON.stringify({
+        api_key:'phc_zprBqe5M4do7RUHFgAT6MGJS8NJUcctTDEtrKbQAtGJ6',
+        event:'$pageview', distinct_id:id,
+        properties:{section, $current_url:location.origin+'/'+section,
+          $pathname:'/'+section, $host:location.hostname,
+          $process_person_profile:false, $geoip_disable:true}
+      })
+    }).catch(() => {});
+  }
+  function apply(value) {
+    choice = value;
+    if (choice !== 'yes') { id = last = null; }
+    panel.hidden = choice === 'yes' || choice === 'no';
+    settings.textContent = 'ANALYTICS · ' + (choice === 'yes' ? 'ON' : 'OFF');
+    view();
+  }
+  settings.onclick = () => { panel.hidden = !panel.hidden; };
+  panel.querySelectorAll('button').forEach(button => {
+    button.onclick = () => {
+      try { localStorage.setItem(key, button.value); } catch {}
+      apply(button.value);
+    };
+  });
+  window.addEventListener('storage', e => { if (e.key === key || !e.key) apply(e.newValue); });
+  const observer = new MutationObserver(view);
+  document.querySelectorAll('.page').forEach(page => observer.observe(page, {attributes:true,attributeFilter:['class']}));
+  apply(choice);
+})();
+</script>
 </body>
 </html>
