@@ -13,10 +13,11 @@ function mountMarket(root, kind, get, render, activate) {
         '<label><span data-price-label>Max price · USD</span><input name="max_price" type="number" step="0.01" min="0.01"></label><label>Sort<select name="sort"><option value="">Newest</option><option value="low">Price ↑</option><option value="high">Price ↓</option></select></label><label>Collection<select name="saved"><option value="">All</option><option value="1">Saved on device</option></select></label>';
     root.classList.remove('grid');
     root.innerHTML = css + '<form class="market-tools">' + filters + '<button type="submit">Apply</button><button type="reset">Reset</button></form><div class="market-state" role="status"></div><div class="grid market-grid"></div><button type="button" class="market-action" hidden>Load more</button>';
+    window.ctipLocalize?.(root);
     const form = root.querySelector('form'), state = root.querySelector('[role=status]'), grid = root.querySelector('.market-grid'), more = root.lastElementChild;
     let offset = 0, version = 0, params;
     function label() {
-        if (!library) form.querySelector('[data-price-label]').textContent = service ? 'Max fixed · USD' : (form.elements.mode.value === 'exclusive' ? 'Max exclusive · USD' : 'Max lease · USD');
+        if (!library) form.querySelector('[data-price-label]').textContent = service ? (window.ctipText?.('Max fixed · USD') || 'Max fixed · USD') : (form.elements.mode.value === 'exclusive' ? (window.ctipText?.('Max exclusive · USD') || 'Max exclusive · USD') : (window.ctipText?.('Max lease · USD') || 'Max lease · USD'));
     }
     async function load(fresh) {
         const token = ++version;
@@ -27,7 +28,7 @@ function mountMarket(root, kind, get, render, activate) {
             grid.replaceChildren();
         }
         more.disabled = true;
-        state.textContent = 'Loading…';
+        state.textContent = (window.ctipText?.('Loading…') || 'Loading…');
         try {
             const query = new URLSearchParams(params);
             if (query.get('saved')) query.set('ids', Array.from(saved).join(','));
@@ -50,7 +51,7 @@ function mountMarket(root, kind, get, render, activate) {
                     if (next.has(id)) next.delete(id); else next.add(id);
                     if (next.size > 100) { state.textContent = 'Remove a favorite first (100 saved on this device).'; return; }
                     try { localStorage.setItem(key, JSON.stringify([...next])); }
-                    catch (_) { state.textContent = 'Device storage unavailable.'; return; }
+                    catch (_) { state.textContent = (window.ctipText?.('Device storage unavailable.') || 'Device storage unavailable.'); return; }
                     saved = next;
                     star.setAttribute('aria-pressed', String(saved.has(id)));
                     star.textContent = saved.has(id) ? '★ Saved' : '☆ Save';
@@ -73,7 +74,7 @@ function mountMarket(root, kind, get, render, activate) {
                 if (activate) activate(card, item);
                 if(!library&&card.querySelectorAll){
                     const more=marketNode('details',null,'hub-more');
-                    more.append(marketNode('summary',service?'Details & booking':'Details & licenses'));
+                    more.append(marketNode('summary',service?(window.ctipText?.('Details & booking') || 'Details & booking'):(window.ctipText?.('Details & licenses') || 'Details & licenses')));
                     for(const n of card.querySelectorAll('.ctip-store-buy-actions,[data-buy],[data-eng-order],.market-actions'))more.append(n);
                     card.append(more);
                 }
@@ -84,7 +85,7 @@ function mountMarket(root, kind, get, render, activate) {
             offset = page.next_offset;
             more.hidden = !page.has_more;
             more.textContent = 'Load more';
-            state.textContent = offset ? offset + ' ' + (library ? 'orders' : service ? 'services' : 'beats') + ' loaded' : 'No matches. Try resetting the filters.';
+            state.textContent = offset && window.ctipRu ? 'Загружено: ' + offset : offset ? offset + ' ' + (library ? 'orders' : service ? 'services' : 'beats') + ' loaded' : (window.ctipText?.('No matches. Try resetting the filters.') || 'No matches. Try resetting the filters.');
         } catch (error) {
             if (version !== token) return;
             state.textContent = error.message;
@@ -380,7 +381,7 @@ function mountCategories(legacy, kind, mini = false, studioTab = '') {
             if(tab==='history')marketReview(el,kind,kind,x);
             if(browse){
                 const more=marketNode('details',null,'hub-more');
-                more.append(marketNode('summary',tab==='mine'?'••• Manage':product?'Details & license':'Details & booking'));
+                more.append(marketNode('summary',tab==='mine'?'••• Manage':product?'Details & license':(window.ctipText?.('Details & booking') || 'Details & booking')));
                 for(const node of Array.from(el.children).slice(3))more.append(node);
                 el.append(more);
             }
@@ -393,7 +394,7 @@ function mountCategories(legacy, kind, mini = false, studioTab = '') {
                 start=0;items.replaceChildren();
                 params=browse?new URLSearchParams(new FormData(view.querySelector('.ms-filter'))).toString():'';
             }
-            more.disabled=true;say('Loading…');
+            more.disabled=true;say((window.ctipText?.('Loading…') || 'Loading…'));
             try{
                 const page=await api((browse?tab:'history')+'?view='+tab+(activeOnly&&tab==='inbox'?'&active=1':'')+'&offset='+start+'&'+params);
                 if(ticket!==revision||current!==seq)return;
@@ -748,7 +749,9 @@ await loadStudio();
 }
 
 function initHub(mini){
- const el=marketNode,site=!mini;
+ const site=!mini;
+ const tr = site && window.ctipText ? window.ctipText : value => value;
+ const el = (tag, text, cls) => marketNode(tag, tr(text), cls);
  const groups=mini?{
  home:{home:'Home',about:'About'},store:{store:'Store',engineering:'Services',requests:'Requests'},
  community:{community:'Network',collaborations:'Collabs',messages:'Messages'},
@@ -763,9 +766,10 @@ function initHub(mini){
  const bar=el('nav',null,'hub-bar'),sub=el('div',null,'hub-sub'),tools=el('div',null,'hub-tools');
  const paths={Home:'M3 10 12 3l9 7v11h-6v-8H9v8H3Z',Market:'M4 8h16l1 13H3ZM8 10V7a4 4 0 0 1 8 0v3',Create:'M12 5v14M5 12h14',Community:'M15 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M3 21a8 7 0 0 1 16 0M18 5q6 4 0 7l4 5',Profile:'M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0Z',Menu:'M4 6h16M4 12h16M4 18h16',Messages:'M3 4h18v13H9l-6 4Z',Alerts:'M4 17h16l-2-4V9a6 6 0 0 0-12 0v4ZM10 21h4'};
  function btn(parent,name,fn,icon=false){
-  const b=el('button');b.type='button';b.title=name;b.setAttribute('aria-label',name);
+  const label=parent===bar || parent===tools || parent===sub || dialog.contains(parent) ? tr(name) : name;
+  const b=el('button');b.type='button';b.title=label;b.setAttribute('aria-label',label);
   if(icon)b.innerHTML='<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="'+paths[name]+'"/></svg>';
-  b.append(el('span',name));b.onclick=fn;parent.append(b);return b;
+  b.append(marketNode('span',label));b.onclick=fn;parent.append(b);return b;
  }
  const header=document.querySelector(mini?'header.top':'body>header');
  header.children[0].after(tools);document.body.append(bar);
@@ -815,10 +819,10 @@ function initHub(mini){
   const box=el('section',null,'hub-home');root.replaceChildren(box);
   box.append(el('small','CTIP / MORE THAN MUSIC'),el('h1','Find your sound.'),el('p','Open beta preview · Accounts by invitation only. No real payments. Test credits have no cash value.'));
   const a=await identity();if(!box.isConnected)return;
-  if(a.linked)box.lastChild.textContent='Welcome, '+(a.name||'creator')+'.';
+  if(a.linked)box.lastChild.textContent=site && window.ctipRu ? 'Добро пожаловать'+(a.name?', '+a.name:'')+'!' : 'Welcome, '+(a.name||'creator')+'.';
   const grid=el('div',null,'hub-grid');box.append(grid);
   function tile(title,desc,id,option){
-   const b=btn(grid,title,()=>go(id,option));b.append(el('small',desc+' ↗'));return b;
+   const b=btn(grid,tr(title),()=>go(id,option));b.append(el('small',tr(desc)+' ↗'));return b;
   }
   if(a.has('engineer'))tile('Engineering','Manage client orders',studio,'engineering');
   if(a.has('beatmaker'))tile('Beat requests','Find artists looking for beats','requests');
@@ -843,7 +847,7 @@ function initHub(mini){
       const f=scope.querySelector('.ms-filter');
       if(f&&/^[a-zA-Z0-9 .-]{1,80}$/.test(item.title)){f.elements.q.value=item.title;f.requestSubmit()}
      });
-     b.append(el('small',item.name||'CTIP creator'));
+     b.append(marketNode('small',item.name||'CTIP creator'));
     }
    }catch{}
    return;
@@ -856,7 +860,7 @@ function initHub(mini){
    const {tasks,totals}=await res.json();
    const n=x=>x===100?'100+':x;
    const stats=el('div',null,'hub-stats');
-   stats.append(el('small','YOUR WORK'),el('p',totals.reduce((sum,t)=>sum+Number(t.paid)+Number(t.free),0)+' completed orders · '+n(tasks.briefs)+' active briefs · '+n(tasks.mixing)+' engineering orders'));
+   stats.append(el('small','YOUR WORK'),el('p',totals.reduce((sum,t)=>sum+Number(t.paid)+Number(t.free),0)+tr(' completed orders · ')+n(tasks.briefs)+tr(' active briefs · ')+n(tasks.mixing)+tr(' engineering orders')));
    btn(stats,'View orders →',()=>go(studio,'orders'));grid.before(stats);
   }catch{}
  }

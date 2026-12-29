@@ -10,7 +10,7 @@ function setAccountLinkMessage(message) {
 async function accountLinkRequest(path, method = 'GET', body = null) {
     const { data: { session }, error } = await _supabase.auth.getSession();
     if (error) throw error;
-    if (!session?.access_token) throw new Error('Sign in to your CTIP website account first.');
+    if (!session?.access_token) throw new Error(ctipText('Sign in to your CTIP website account first.'));
     const response = await fetch(CTIP_ACCOUNT_API + path, {
         method,
         headers: { Authorization: 'Bearer ' + session.access_token, ...(body ? { 'Content-Type': 'application/json' } : {}) },
@@ -62,7 +62,7 @@ async function saveCtipRoles() {
     if (!button || !options) return;
     const roles = [...options.querySelectorAll('input[type="checkbox"]:checked')].map(input => input.value);
     button.disabled = true;
-    button.textContent = 'SAVING…';
+    button.textContent = ctipText('SAVING…');
     try {
         await accountLinkRequest('/roles', 'POST', { roles });
         if (status) status.textContent = 'Professional roles updated.';
@@ -71,7 +71,7 @@ async function saveCtipRoles() {
         if (status) status.textContent = error.message || 'Could not update professional roles.';
     } finally {
         button.disabled = false;
-        button.textContent = 'SAVE ROLES';
+        button.textContent = ctipText('SAVE ROLES');
     }
 }
 
@@ -90,9 +90,9 @@ async function renderCtipSpecializationEditor(status) {
     if (!status.ctip_id) return;
     try {
         const data = await accountLinkRequest('/specializations');
-        const names = {artist:'Artist',beatmaker:'Beatmaker',engineer:'Engineer',producer:'Producer',
-            songwriter_composer:'Songwriter / Composer',visual_creator:'Visual Creator',
-            music_industry_professional:'Music Industry Professional'};
+        const names = {artist:ctipText('Artist'),beatmaker:ctipText('Beatmaker'),engineer:ctipText('Engineer'),producer:ctipText('Producer'),
+            songwriter_composer:ctipText('Songwriter / Composer'),visual_creator:ctipText('Visual Creator'),
+            music_industry_professional:ctipText('Music Industry Professional')};
         const groups = {};
         (data.specializations || []).forEach(x => (groups[x.role_key] ||= []).push(x));
         specs.innerHTML = (status.ctip_role_keys || []).map(role => {
@@ -219,7 +219,7 @@ async function loadCtipLinkStatus() {
     const collaborationsPanel = document.getElementById('ctip-collaborations-panel');
     const messagesPanel = document.getElementById('ctip-messages-panel');
     if (!window.currentUser) {
-        setAccountLinkMessage('Sign in to connect your existing Telegram CTIP account.');
+        setAccountLinkMessage(ctipText('Sign in to connect your existing Telegram CTIP account.'));
         if (button) { button.hidden = false; button.disabled = true; }
         if (codeArea) codeArea.hidden = true;
         if (profileArea) profileArea.hidden = true;
@@ -272,7 +272,7 @@ async function loadCtipLinkStatus() {
                 await loadCtipCollaborations();
             }
         } else {
-            setAccountLinkMessage('Your Website account is not connected to Telegram yet. Generate a one-time code to link them.');
+            setAccountLinkMessage(ctipText('Your Website account is not connected to Telegram yet. Generate a one-time code to link them.'));
             if (profileArea) profileArea.hidden = true;
             if (passportPanel) passportPanel.hidden = true;
             if (rolePanel) rolePanel.hidden = true;
@@ -284,7 +284,7 @@ async function loadCtipLinkStatus() {
             if (refreshButton) refreshButton.hidden = false;
         }
     } catch (error) {
-        setAccountLinkMessage(error.message || 'Could not check the CTIP account connection.');
+        setAccountLinkMessage(error.message || ctipText('Could not check the CTIP account connection.'));
         if (profileArea) profileArea.hidden = true;
         if (passportPanel) passportPanel.hidden = true;
         if (rolePanel) rolePanel.hidden = true;
@@ -307,9 +307,9 @@ async function generateCtipLinkCode() {
         if (codeArea) codeArea.hidden = false;
         const refreshButton = document.getElementById('ctip-link-refresh');
         if (refreshButton) refreshButton.hidden = false;
-        setAccountLinkMessage('One-time code generated. It expires in 10 minutes.');
+        setAccountLinkMessage(ctipText('One-time code generated. It expires in 10 minutes.'));
     } catch (error) {
-        setAccountLinkMessage(error.message || 'Could not generate a link code.');
+        setAccountLinkMessage(error.message || ctipText('Could not generate a link code.'));
     } finally {
         if (button) { button.disabled = false; button.textContent = 'GENERATE NEW CODE'; }
     }
@@ -440,7 +440,7 @@ async function addCtipCollaboration(event) {
     } catch (error) {
         if (status) status.textContent = error.message || 'Could not send invitation.';
     } finally {
-        if (button) { button.disabled = false; button.textContent = 'SEND INVITATION'; }
+        if (button) { button.disabled = false; button.textContent = ctipText('SEND INVITATION'); }
     }
 }
 
@@ -464,7 +464,7 @@ async function addCtipPortfolioItem(event) {
     } catch (error) {
         if (status) status.textContent = error.message || 'Could not add portfolio item.';
     } finally {
-        if (button) { button.disabled = false; button.textContent = 'ADD PORTFOLIO ITEM'; }
+        if (button) { button.disabled = false; button.textContent = ctipText('ADD PORTFOLIO ITEM'); }
     }
 }
 
@@ -483,7 +483,7 @@ async function saveCtipPassport() {
         if (status) status.textContent = 'Bio must be 500 characters or fewer.';
         return;
     }
-    if (button) { button.disabled = true; button.textContent = 'SAVING…'; }
+    if (button) { button.disabled = true; button.textContent = ctipText('SAVING…'); }
     if (status) status.textContent = '';
     try {
         await accountLinkRequest('/passport', 'POST', { public_name, bio, show_telegram, allow_message_requests });
@@ -492,7 +492,7 @@ async function saveCtipPassport() {
     } catch (error) {
         if (status) status.textContent = error.message || 'Could not update CTIP Passport.';
     } finally {
-        if (button) { button.disabled = false; button.textContent = 'SAVE PASSPORT'; }
+        if (button) { button.disabled = false; button.textContent = ctipText('SAVE PASSPORT'); }
     }
 }
 

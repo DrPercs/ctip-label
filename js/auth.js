@@ -18,11 +18,12 @@ async function checkUser() {
             window.userRole = 'guest';
             window.userRoles = ['guest'];
             window.currentUserId = null;
-            authContainer.innerHTML = '<button class="btn btn-outline" onclick="openModal(\'login\')">Вход</button><button class="btn btn-fill" onclick="openModal(\'reg\')">Invite only</button>';
+            authContainer.innerHTML = '<button class="btn btn-outline" onclick="openModal(\'login\')">Sign in</button><button class="btn btn-fill" onclick="openModal(\'reg\')">Invite only</button>';
+            ctipLocalize(authContainer);
             updateRoleUI();
             if (window.loadCtipLinkStatus) void window.loadCtipLinkStatus();
             const myPosts = document.getElementById('my-posts-container');
-            if (myPosts) myPosts.innerHTML = '<p class="empty-state">Sign in to see your releases.</p>';
+            if (myPosts) myPosts.textContent = ctipText('Sign in to see your releases.');
             return;
         }
 
@@ -38,7 +39,7 @@ async function checkUser() {
         const role = esc(window.userRole.toUpperCase());
 
         authContainer.innerHTML = `
-            <button class="profile-header" type="button" onclick="showPage('profile')" aria-label="Open profile">
+            <button class="profile-header" type="button" onclick="showPage('profile')" aria-label="${ctipText('Open profile')}">
                 <span class="profile-header-text"><strong>${username.toUpperCase()}</strong><small>${role} &gt;</small></span>
                 <img src="${esc(avatarUrl)}" alt="" class="header-avatar" onerror="this.src='${fallback}'">
             </button>`;
@@ -51,7 +52,7 @@ async function checkUser() {
         if (window.fetchMyPosts) await window.fetchMyPosts();
     } catch (err) {
         console.error('Auth bootstrap failed:', err);
-        authContainer.textContent = 'Authentication unavailable';
+        authContainer.textContent = ctipText('Authentication unavailable');
     }
 }
 
@@ -65,12 +66,12 @@ function updateRoleUI() {
 
 async function handleAuth(mode) {
     if (mode === 'reg') {
-        alert('New accounts require a CTIP beta invitation.');
+        alert(ctipText('New accounts require a CTIP beta invitation.'));
         return;
     }
     const email = document.getElementById('auth-email')?.value?.trim();
     const password = document.getElementById('auth-password')?.value;
-    if (!email || !password) return alert('Заполни email и пароль.');
+    if (!email || !password) return alert(ctipText('Enter your email and password.'));
     try {
         if (mode === 'login') {
             const { error } = await _supabase.auth.signInWithPassword({ email, password });
@@ -82,31 +83,31 @@ async function handleAuth(mode) {
         await checkUser();
     } catch (err) {
         console.error('Auth error:', err);
-        alert(err.message || 'Ошибка авторизации.');
+        alert(err.message || ctipText('Sign-in failed.'));
     }
 }
 
 async function updateProfile() {
     const { data: { user } } = await _supabase.auth.getUser();
-    if (!user) return alert('Войди!');
+    if (!user) return alert(ctipText('Please sign in.'));
     const username = document.getElementById('new-username')?.value?.trim();
     const newPassword = document.getElementById('new-password')?.value;
     const avatarFile = document.getElementById('new-avatar')?.files?.[0];
-    if (!username) return alert('Ник не может быть пустым.');
-    if (username.length > 32) return alert('Ник должен быть не длиннее 32 символов.');
+    if (!username) return alert(ctipText('Enter a username.'));
+    if (username.length > 32) return alert(ctipText('Use at most 32 characters for your username.'));
 
     const btn = document.querySelector('#profile-edit-ui .btn');
-    if (btn) { btn.disabled = true; btn.textContent = 'ОБРАБОТКА...'; }
+    if (btn) { btn.disabled = true; btn.textContent = ctipText('SAVING…'); }
     try {
         if (newPassword) {
-            if (newPassword.length < 8) throw new Error('Пароль должен содержать минимум 8 символов.');
+            if (newPassword.length < 8) throw new Error(ctipText('Use at least 8 characters for your password.'));
             const { error } = await _supabase.auth.updateUser({ password: newPassword });
             if (error) throw error;
         }
         let avatarUrl;
         if (avatarFile) {
-            if (!avatarFile.type.startsWith('image/')) throw new Error('Выбери файл изображения.');
-            if (avatarFile.size > 5 * 1024 * 1024) throw new Error('Аватар должен быть меньше 5 MB.');
+            if (!avatarFile.type.startsWith('image/')) throw new Error(ctipText('Choose an image file.'));
+            if (avatarFile.size > 5 * 1024 * 1024) throw new Error(ctipText('Choose an avatar up to 5 MB.'));
             const extension = (avatarFile.name.split('.').pop() || 'img').replace(/[^a-zA-Z0-9]/g, '').slice(0, 8);
             const fileName = `${user.id}/avatar_${Date.now()}.${extension}`;
             const { error: uploadError } = await _supabase.storage.from('avatars').upload(fileName, avatarFile, { contentType: avatarFile.type, upsert: false });
@@ -126,19 +127,19 @@ async function updateProfile() {
             throw new Error('Your CTIP profile could not be found. Please contact CTIP support.');
         }
         document.getElementById('new-password').value = '';
-        alert('Данные обновлены!');
+        alert(ctipText('Profile updated.'));
         await checkUser();
     } catch (err) {
         console.error('Profile update failed:', err);
-        alert(err.message || 'Не удалось обновить профиль.');
+        alert(err.message || ctipText('Could not update profile.'));
     } finally {
-        if (btn) { btn.disabled = false; btn.textContent = 'СОХРАНИТЬ ВСЁ'; }
+        if (btn) { btn.disabled = false; btn.textContent = ctipText('SAVE CHANGES'); }
     }
 }
 
 async function logout() {
     const { error } = await _supabase.auth.signOut();
-    if (error) { console.error(error); return alert('Не удалось выйти из аккаунта.'); }
+    if (error) { console.error(error); return alert(ctipText('Could not sign out.')); }
     window.currentUser = null;
     await checkUser();
 }

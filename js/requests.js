@@ -47,9 +47,9 @@ function requestCard(request, owner = false) {
         (request.mood ? '<p class="form-hint">MOOD: ' + requestEscape(request.mood) + '</p>' : '') +
         (request.budget_note ? '<p class="form-hint">BUDGET: ' + requestEscape(request.budget_note) + '</p>' : '') +
         reference +
-        '<div class="track-actions"><button class="btn btn-outline" type="button" data-request-open="' + id + '">OPEN REQUEST</button>' +
+        '<div class="track-actions"><button class="btn btn-outline" type="button" data-request-open="' + id + '">' + ctipText('OPEN REQUEST') + '</button>' +
         (owner && request.status === 'open'
-            ? '<button class="btn btn-outline" type="button" data-request-close="' + id + '">CLOSE</button>' : '') +
+            ? '<button class="btn btn-outline" type="button" data-request-close="' + id + '">' + ctipText('CLOSE') + '</button>' : '') +
         '</div></article>';
 }
 
@@ -57,8 +57,8 @@ async function fetchRequests() {
     const container = document.getElementById('requests-container');
     const mineContainer = document.getElementById('my-requests-container');
     if (!container) return;
-    container.innerHTML = '<p class="empty-state">LOADING CTIP REQUESTS…</p>';
-    if (mineContainer) mineContainer.innerHTML = '<p class="empty-state">LOADING YOUR REQUESTS…</p>';
+    container.innerHTML = '<p class="empty-state">' + ctipText('LOADING CTIP REQUESTS…') + '</p>';
+    if (mineContainer) mineContainer.innerHTML = '<p class="empty-state">' + ctipText('LOADING YOUR REQUESTS…') + '</p>';
     const status = document.getElementById('requests-status-filter')?.value || 'open';
     try {
         const [requests, mineResult] = await Promise.all([
@@ -67,20 +67,20 @@ async function fetchRequests() {
                 session
                     ? requestsApi('/mine').then(data => ({ data: data || [], error: null }))
                         .catch(error => ({ data: [], error }))
-                    : ({ data: [], error: null }))
+                    : ({ data: [], error: null, guest: true }))
         ]);
         const mine = mineResult.data;
         myRequestIds = new Set((mine || []).map(item => item.id));
         const esc = requestEscape;
         container.innerHTML = requests?.length
             ? requests.map(item => requestCard(item, myRequestIds.has(item.id))).join('')
-            : '<p class="empty-state">NO ' + esc(status.toUpperCase()) + ' REQUESTS YET.</p>';
+            : '<p class="empty-state">' + (ctipRu ? 'Заявок пока нет.' : 'No requests yet.') + '</p>';
         if (mineContainer) {
-            mineContainer.innerHTML = mineResult.error
-                ? '<p class="empty-state">COULD NOT LOAD YOUR REQUESTS: ' + requestEscape(mineResult.error.message) + '</p>'
+            mineContainer.innerHTML = mineResult.guest ? '<p class="empty-state">' + ctipText('Sign in to manage your requests.') + '</p>' : mineResult.error
+                ? '<p class="empty-state">' + (ctipRu ? 'Не удалось загрузить ваши заявки: ' : 'Could not load your requests: ') + requestEscape(mineResult.error.message) + '</p>'
                 : mine?.length
                     ? mine.map(item => requestCard(item, true)).join('')
-                    : '<p class="empty-state">YOU HAVEN’T CREATED ANY REQUESTS YET.</p>';
+                    : '<p class="empty-state">' + ctipText('YOU HAVEN’T CREATED ANY REQUESTS YET.') + '</p>';
         }
         bindRequestCards(container);
         if (mineContainer) bindRequestCards(mineContainer);
@@ -112,7 +112,7 @@ async function createRequest() {
     } catch (error) {
         alert(error.message);
     } finally {
-        if (button) { button.disabled = false; button.textContent = 'PUBLISH REQUEST'; }
+        if (button) { button.disabled = false; button.textContent = ctipText('PUBLISH REQUEST'); }
     }
 }
 
@@ -128,7 +128,7 @@ async function openRequestDetails(requestId) {
     title.textContent = 'LOADING REQUEST…';
     info.textContent = '';
     actions.innerHTML = '';
-    submissions.innerHTML = '<p class="empty-state">LOADING…</p>';
+    submissions.innerHTML = '<p class="empty-state">' + ctipText('LOADING…') + '</p>';
     try {
         const request = await requestsApi('/' + encodeURIComponent(requestId));
         title.textContent = request.title;
@@ -142,7 +142,7 @@ async function openRequestDetails(requestId) {
             '" target="_blank" rel="noopener noreferrer">OPEN REFERENCE ↗</a>' : '');
         if (myRequestIds.has(request.id)) {
             actions.innerHTML = request.status === 'open'
-                ? '<button class="btn btn-outline" id="request-detail-close" type="button">CLOSE REQUEST</button>' : '';
+                ? '<button class="btn btn-outline" id="request-detail-close" type="button">' + ctipText('CLOSE REQUEST') + '</button>' : '';
             document.getElementById('request-detail-close')?.addEventListener('click', () => closeCtipRequest(request.id));
             const rows = await requestsApi('/' + encodeURIComponent(request.id) + '/submissions');
             submissions.innerHTML = rows.length ? rows.map(row => {
@@ -154,13 +154,13 @@ async function openRequestDetails(requestId) {
                     '<p class="form-hint">' + requestEscape(row.beat?.genre || '') +
                     (row.beat?.bpm ? ' · ' + requestEscape(row.beat.bpm) + ' BPM' : '') + '</p>' +
                     (row.message ? '<p>' + requestEscape(row.message) + '</p>' : '') + preview + '</article>';
-            }).join('') : '<p class="empty-state">NO BEATS SUBMITTED YET.</p>';
+            }).join('') : '<p class="empty-state">' + ctipText('NO BEATS SUBMITTED YET.') + '</p>';
         } else if (request.status === 'open') {
-            actions.innerHTML = '<button class="btn btn-fill" id="request-submit-open" type="button">SUBMIT A CTIP STORE BEAT</button>';
+            actions.innerHTML = '<button class="btn btn-fill" id="request-submit-open" type="button">' + ctipText('SUBMIT A CTIP STORE BEAT') + '</button>';
             document.getElementById('request-submit-open')?.addEventListener('click', () => openRequestSubmit(request.id));
             submissions.innerHTML = '<p class="empty-state">Submissions are visible only to the request owner.</p>';
         } else {
-            submissions.innerHTML = '<p class="empty-state">THIS REQUEST IS CLOSED.</p>';
+            submissions.innerHTML = '<p class="empty-state">' + ctipText('THIS REQUEST IS CLOSED.') + '</p>';
         }
     } catch (error) {
         title.textContent = 'REQUEST UNAVAILABLE';
@@ -216,7 +216,7 @@ async function submitRequestBeat(requestId) {
         alert(error.message);
     } finally {
         button.disabled = false;
-        button.textContent = 'SUBMIT BEAT';
+        button.textContent = ctipText('SUBMIT BEAT');
     }
 }
 

@@ -1,6 +1,6 @@
 async function toggleLike(postId) {
     const { data: { user } } = await _supabase.auth.getUser();
-    if (!user) return alert("Войди!");
+    if (!user) return alert(ctipText('Please sign in.'));
 
     const { data: existing } = await _supabase
         .from('liked_bits')

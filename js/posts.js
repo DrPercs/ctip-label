@@ -2,9 +2,9 @@
 async function fetchPosts() {
     const container = document.getElementById('posts-container');
     if (!container) return;
-    container.innerHTML = '<p class="empty-state">LOADING RELEASES...</p>';
+    container.innerHTML = '<p class="empty-state">' + ctipText('LOADING RELEASES...') + '</p>';
     const { data: posts, error } = await _supabase.from('posts').select('*, profiles(username)').order('created_at', { ascending: false });
-    if (error) { console.error('Error fetching posts:', error); container.innerHTML = '<p class="empty-state">Could not load releases.</p>'; return; }
+    if (error) { console.error('Error fetching posts:', error); container.innerHTML = '<p class="empty-state">' + ctipText('Could not load releases.') + '</p>'; return; }
     const profileIds = [...new Set((posts || []).map(post => post.user_id).filter(Boolean))];
     const passportMap = {};
     for (let index = 0; index < profileIds.length; index += 50) {
@@ -23,17 +23,17 @@ async function fetchMyPosts() {
     const container = document.getElementById('my-posts-container');
     if (!container) return;
     const { data: { user } } = await _supabase.auth.getUser();
-    if (!user) { container.innerHTML = '<p class="empty-state">Sign in to see your releases.</p>'; return; }
-    container.innerHTML = '<p class="empty-state">LOADING YOUR RELEASES...</p>';
+    if (!user) { container.innerHTML = '<p class="empty-state">' + ctipText('Sign in to see your releases.') + '</p>'; return; }
+    container.innerHTML = '<p class="empty-state">' + ctipText('LOADING YOUR RELEASES...') + '</p>';
     const { data: posts, error } = await _supabase.from('posts').select('*').eq('user_id', user.id).order('created_at', { ascending: false });
-    if (error) { console.error('Error loading profile releases:', error); container.innerHTML = '<p class="empty-state">Could not load your releases.</p>'; return; }
+    if (error) { console.error('Error loading profile releases:', error); container.innerHTML = '<p class="empty-state">' + ctipText('Could not load your releases.') + '</p>'; return; }
     renderPosts(posts || [], container, { showLike: false });
 }
 
 function renderPosts(posts, container, options = {}) {
     const esc = window.escapeHtml;
     const media = window.safeMediaUrl;
-    if (!posts.length) { container.innerHTML = '<p class="empty-state">ПОКА ТУТ ПУСТО...</p>'; return; }
+    if (!posts.length) { container.innerHTML = '<p class="empty-state">' + ctipText('No releases yet.') + '</p>'; return; }
     container.innerHTML = posts.map(post => {
         const authorName = String(post.profiles?.username || 'ANON').toUpperCase();
         const passportId = options.passportMap?.[post.user_id];
@@ -51,16 +51,16 @@ function renderPosts(posts, container, options = {}) {
 
 async function createPost() {
     const { data: { user } } = await _supabase.auth.getUser();
-    if (!user) return alert('Войди в аккаунт!');
+    if (!user) return alert(ctipText('Please sign in.'));
     const fileInput = document.getElementById('post-audio');
     const titleInput = document.getElementById('post-title');
     const file = fileInput?.files?.[0];
     const title = titleInput?.value?.trim();
-    if (!file || !title) return alert('Укажи название и выбери аудиофайл.');
-    if (!file.type.startsWith('audio/')) return alert('Можно загружать только аудиофайлы.');
-    if (file.size > 25 * 1024 * 1024) return alert('Максимальный размер файла — 25 MB.');
+    if (!file || !title) return alert(ctipText('Enter a title and select an audio file.'));
+    if (!file.type.startsWith('audio/')) return alert(ctipText('Only audio files are supported.'));
+    if (file.size > 25 * 1024 * 1024) return alert(ctipText('Maximum file size is 25 MB.'));
     const btn = document.getElementById('publish-post-btn');
-    if (btn) { btn.disabled = true; btn.textContent = 'UPLOADING...'; }
+    if (btn) { btn.disabled = true; btn.textContent = ctipText('UPLOADING...'); }
     const fileName = `${user.id}/${Date.now()}_${window.safeFileName(file.name)}`;
     try {
         const { error: uploadError } = await _supabase.storage.from('tracks').upload(fileName, file, { contentType: file.type, upsert: false });
@@ -90,11 +90,11 @@ async function createPost() {
                 console.warn('CTIP release activity could not be published:', activityError);
             }
         }
-        alert('Успешно опубликовано!');
+        alert(ctipText('Published!'));
         titleInput.value = ''; fileInput.value = '';
         await fetchPosts(); await fetchMyPosts();
-    } catch (err) { console.error('Post upload failed:', err); alert(err.message || 'Не удалось опубликовать трек.'); }
-    finally { if (btn) { btn.disabled = false; btn.textContent = 'ВЫЛОЖИТЬ'; } }
+    } catch (err) { console.error('Post upload failed:', err); alert(err.message || ctipText('Could not publish track.')); }
+    finally { if (btn) { btn.disabled = false; btn.textContent = ctipText('PUBLISH'); } }
 }
 window.fetchPosts = fetchPosts;
 window.fetchMyPosts = fetchMyPosts;

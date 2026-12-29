@@ -48,13 +48,13 @@ async function fetchContestSafe() {
         }).join('');
     } catch (err) {
         console.error('Contest archive error:', err);
-        podiumContainer.textContent = 'Не удалось загрузить архив.';
+        podiumContainer.textContent = ctipText('Could not load archive.');
     }
 }
 
 function openModal(mode) {
     if (mode === 'reg') {
-        alert('CTIP is currently in closed beta. New accounts are invite-only. Existing members can sign in.');
+        alert(ctipText('CTIP is currently in closed beta. New accounts are invite-only. Existing members can sign in.'));
         return;
     }
     if (mode === 'create-ref') {
@@ -66,7 +66,7 @@ function openModal(mode) {
     if (mode === 'upload-sub') {
         const subModal = document.getElementById('upload-sub');
         if (subModal) { subModal.style.display = 'flex'; return; }
-        return alert('Форма загрузки временно недоступна.');
+        return alert(ctipText('Upload is temporarily unavailable.'));
     }
     const modal = document.getElementById('authModal');
     if (!modal) return;
@@ -74,7 +74,7 @@ function openModal(mode) {
     const username = document.getElementById('auth-username');
     const title = document.getElementById('modalTitle');
     if (username) username.hidden = mode !== 'reg';
-    if (title) title.textContent = mode === 'reg' ? 'Регистрация' : 'ВХОД';
+    if (title) title.textContent = mode === 'reg' ? ctipText('Registration') : ctipText('SIGN IN');
     modal.style.display = 'flex';
 }
 function closeModal(id = 'authModal') {

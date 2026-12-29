@@ -20,17 +20,17 @@ async function loadEngineering(){
  const {data:{session}}=await _supabase.auth.getSession();
  if(form&&session?.access_token)void serviceManager(form,engineeringApi);
  if(form&&!form.dataset.bound){form.dataset.bound='1';form.addEventListener('submit',saveEngineeringService);}
- servicesBox.innerHTML='<p class="empty-state">LOADING ENGINEERS…</p>';
- ordersBox.innerHTML='<p class="empty-state">SIGN IN AND LINK YOUR CTIP ACCOUNT TO VIEW ORDERS.</p>';
+ servicesBox.innerHTML='<p class="empty-state">' + ctipText('LOADING ENGINEERS…') + '</p>';
+ ordersBox.innerHTML='<p class="empty-state">' + ctipText('SIGN IN AND LINK YOUR CTIP ACCOUNT TO VIEW ORDERS.') + '</p>';
  try{
-  void mountMarket(servicesBox,'services',q=>engineeringApi('/services?'+q),s=>'<article class="track-card"><div class="request-meta"><small>'+engineeringEsc(s.engineer?.ctip_id||'CTIP MEMBER')+'</small><small>'+engineeringEsc(s.pricing_mode.toUpperCase())+'</small></div><h3>'+engineeringEsc(s.engineer?.name||'CTIP Engineer')+'</h3><h4>'+engineeringEsc(s.service_type.replaceAll('_',' ').toUpperCase())+'</h4><p>'+engineeringEsc(s.description||'No description provided.')+'</p><p class="form-hint">'+(s.fixed_price!=null?'$'+engineeringEsc(s.fixed_price)+' USD':'Custom quote')+'</p><button class="btn btn-fill" data-eng-order="'+engineeringEsc(s.id)+'">REQUEST SERVICE</button></article>', (card,s)=>{
+  void mountMarket(servicesBox,'services',q=>engineeringApi('/services?'+q),s=>'<article class="track-card"><div class="request-meta"><small>'+engineeringEsc(s.engineer?.ctip_id||ctipText('CTIP MEMBER'))+'</small><small>'+engineeringEsc(s.pricing_mode.toUpperCase())+'</small></div><h3>'+engineeringEsc(s.engineer?.name||'CTIP Engineer')+'</h3><h4>'+engineeringEsc(s.service_type.replaceAll('_',' ').toUpperCase())+'</h4><p>'+engineeringEsc(s.description||'No description provided.')+'</p><p class="form-hint">'+(s.fixed_price!=null?'$'+engineeringEsc(s.fixed_price)+' USD':ctipText('Custom quote'))+'</p><button class="btn btn-fill" data-eng-order="'+engineeringEsc(s.id)+'">' + ctipText('REQUEST SERVICE') + '</button></article>', (card,s)=>{
     card.querySelector('[data-eng-order]').onclick=()=>openEngineeringOrder(s.id);
   });
  }catch(e){servicesBox.innerHTML='<p class="empty-state">'+engineeringEsc(e.message)+'</p>';}
  if(!session?.access_token)return;
  try{
   const orders=await engineeringApi('/orders');
-  ordersBox.innerHTML=orders.map(o=>'<article class="track-card"><div class="request-meta"><small>'+engineeringEsc(o.is_artist?'ARTIST ORDER':'ENGINEER ORDER')+'</small><small>'+engineeringEsc(o.status.toUpperCase())+'</small></div><h3>'+engineeringEsc(o.service_type.replaceAll('_',' ').toUpperCase())+'</h3><p>'+engineeringEsc(o.brief)+'</p><p class="form-hint">'+(o.proposed_price!=null?'$'+engineeringEsc(o.proposed_price)+' '+engineeringEsc(o.currency||'USD'):'QUOTE PENDING')+'</p><button class="btn btn-outline" data-eng-manage="'+engineeringEsc(o.id)+'">MANAGE ORDER</button></article>').join('')||'<p class="empty-state">NO ENGINEERING ORDERS YET.</p>';
+  ordersBox.innerHTML=orders.map(o=>'<article class="track-card"><div class="request-meta"><small>'+engineeringEsc(o.is_artist?'ARTIST ORDER':'ENGINEER ORDER')+'</small><small>'+engineeringEsc(o.status.toUpperCase())+'</small></div><h3>'+engineeringEsc(o.service_type.replaceAll('_',' ').toUpperCase())+'</h3><p>'+engineeringEsc(o.brief)+'</p><p class="form-hint">'+(o.proposed_price!=null?'$'+engineeringEsc(o.proposed_price)+' '+engineeringEsc(o.currency||'USD'):'QUOTE PENDING')+'</p><button class="btn btn-outline" data-eng-manage="'+engineeringEsc(o.id)+'">' + ctipText('MANAGE ORDER') + '</button></article>').join('')||'<p class="empty-state">' + ctipText('NO ENGINEERING ORDERS YET.') + '</p>';
   orders.forEach((o,i)=>{if(o.is_artist&&o.service_id)marketReview(ordersBox.children[i],'service','engineering',o);});
   ordersBox.querySelectorAll('[data-eng-manage]').forEach(b=>b.addEventListener('click',()=>openEngineeringOrderDetails(b.dataset.engManage)));
  }catch(e){ordersBox.innerHTML='<p class="empty-state">'+engineeringEsc(e.message)+'</p>';}
@@ -38,10 +38,10 @@ async function loadEngineering(){
 }
 async function saveEngineeringService(e){
  e.preventDefault();const form=e.currentTarget;if(!form.reportValidity())return;
- const b=form.querySelector('button[type="submit"]');b.disabled=true;b.textContent='SAVING…';
+ const b=form.querySelector('button[type="submit"]');b.disabled=true;b.textContent=ctipText('SAVING…');
  const d=Object.fromEntries(new FormData(form).entries());
  try{await engineeringApi('/services',{method:'POST',body:JSON.stringify({...d,is_active:d.is_active!=='false',fixed_price:d.pricing_mode==='quote'?null:d.fixed_price})});alert('Engineering service saved.');await loadEngineering();}
- catch(x){alert(x.message);}finally{b.disabled=false;b.textContent='PUBLISH / UPDATE SERVICE';}
+ catch(x){alert(x.message);}finally{b.disabled=false;b.textContent=ctipText('PUBLISH / UPDATE SERVICE');}
 }
 async function openEngineeringOrder(serviceId){
  const {data:{session}}=await _supabase.auth.getSession();
@@ -55,7 +55,7 @@ document.addEventListener('DOMContentLoaded',()=>{
  if(form)form.addEventListener('submit',async e=>{
   e.preventDefault();if(!form.reportValidity())return;const b=form.querySelector('button[type="submit"]');b.disabled=true;b.textContent='SENDING…';
   try{const fd=new FormData(form);await engineeringApi('/orders',{method:'POST',body:fd});closeEngineeringOrder();alert('Engineering order sent.');await loadEngineering();}
-  catch(x){alert(x.message);}finally{b.disabled=false;b.textContent='SEND ORDER';}
+  catch(x){alert(x.message);}finally{b.disabled=false;b.textContent=ctipText('SEND ORDER');}
  });
 });
 async function engineeringAction(id,action,body,host=null,back=loadEngineering){
@@ -92,7 +92,7 @@ async function openEngineeringOrderDetails(id,host=null,back=loadEngineering){
   if(!isEngineer&&o.status==='review')actions.push('<button class="btn btn-fill" id="eng-approve-btn">APPROVE DELIVERY</button>');
   if(isEngineer&&o.source_file_name)actions.push('<button class="btn btn-outline" id="eng-source-btn">DOWNLOAD SOURCE FILE</button>','<button class="btn btn-outline" id="eng-source-telegram-btn">SEND SOURCE TO TELEGRAM</button>');
   if(!isEngineer&&o.delivery_file_name)actions.push('<button class="btn btn-outline" id="eng-delivery-download-btn">DOWNLOAD DELIVERY FILE</button>','<button class="btn btn-outline" id="eng-delivery-telegram-btn">SEND DELIVERY TO TELEGRAM</button>');
-  const details='<section class="track-card"><div class="request-meta"><small>ORDER '+engineeringEsc(o.id)+'</small><small>'+engineeringEsc(o.status.toUpperCase())+'</small></div><h2>'+engineeringEsc(o.service_type.replaceAll('_',' ').toUpperCase())+'</h2><p>'+engineeringEsc(o.brief)+'</p><p class="form-hint">Quote: '+(o.proposed_price!=null?'$'+engineeringEsc(o.proposed_price)+' '+engineeringEsc(o.currency||'USD'):'Not set')+'</p><p class="form-hint">Reference: '+engineeringEsc(o.reference_url||'Not provided')+'</p><p class="form-hint">Source: '+engineeringEsc(o.source_file_name||'Not attached')+'</p><p class="form-hint">Delivery: '+engineeringEsc(o.delivery_file_name||'Not delivered')+'</p><div class="track-actions">'+actions.join('')+'</div><button class="btn btn-outline" id="eng-back-btn">BACK TO ENGINEERING</button></section>';
+  const details='<section class="track-card"><div class="request-meta"><small>ORDER '+engineeringEsc(o.id)+'</small><small>'+engineeringEsc(o.status.toUpperCase())+'</small></div><h2>'+engineeringEsc(o.service_type.replaceAll('_',' ').toUpperCase())+'</h2><p>'+engineeringEsc(o.brief)+'</p><p class="form-hint">Quote: '+(o.proposed_price!=null?'$'+engineeringEsc(o.proposed_price)+' '+engineeringEsc(o.currency||'USD'):'Not set')+'</p><p class="form-hint">Reference: '+engineeringEsc(o.reference_url||'Not provided')+'</p><p class="form-hint">Source: '+engineeringEsc(o.source_file_name||'Not attached')+'</p><p class="form-hint">Delivery: '+engineeringEsc(o.delivery_file_name||'Not delivered')+'</p><div class="track-actions">'+actions.join('')+'</div><button class="btn btn-outline" id="eng-back-btn">' + ctipText('BACK TO ENGINEERING') + '</button></section>';
   const act=(order,op,data)=>engineeringAction(order,op,data,host,back);
   const page=host||document.getElementById('engineering-orders-container');
   if(!page?.isConnected)return;

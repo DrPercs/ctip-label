@@ -33,18 +33,18 @@ async function populateCtipRoleFilter() {
         if (!response.ok) return;
         const taxonomy = await response.json();
         if (!Array.isArray(taxonomy.roles)) return;
-        select.replaceChildren(new Option('All roles', ''));
+        select.replaceChildren(new Option(ctipText('All roles'), ''));
         taxonomy.roles.forEach(role => {
-            if (role && typeof role.key === 'string' && typeof role.label === 'string') select.add(new Option(role.label, role.key));
+            if (role && typeof role.key === 'string' && typeof role.label === 'string') select.add(new Option(ctipText(role.label), role.key));
         });
         if (specializationSelect) {
-            specializationSelect.replaceChildren(new Option('All specializations', ''));
+            specializationSelect.replaceChildren(new Option(ctipText('All specializations'), ''));
             Object.values(taxonomy.specializations || {}).flat().forEach(item => {
                 if (item && typeof item.key === 'string' && typeof item.label === 'string') specializationSelect.add(new Option(item.label, item.key));
             });
         }
         if (genreSelect) {
-            genreSelect.replaceChildren(new Option('All genres', ''));
+            genreSelect.replaceChildren(new Option(ctipText('All genres'), ''));
             (taxonomy.genre_catalog || []).forEach(item => {
                 if (item && typeof item.key === 'string' && typeof item.label === 'string') genreSelect.add(new Option(item.label, item.key));
             });
@@ -73,7 +73,7 @@ async function loadCtipNetwork() {
     let viewer = '';
     function messageButton(id) {
         if (!socialReady || !id || id === viewer) return '';
-        return '<button class="btn btn-outline" type="button" data-message-to="' + esc(id) + '">MESSAGE</button>';
+        return '<button class="btn btn-outline" type="button" data-message-to="' + esc(id) + '">' + ctipText('MESSAGE') + '</button>';
     }
     results.onclick = async event => {
         const button = event.target.closest('[data-message-to]');
@@ -106,11 +106,11 @@ async function loadCtipNetwork() {
         const filters = new URLSearchParams(new FormData(form));
         const pageSize = 25;
         let offset = 0;
-        results.innerHTML = '<div class="empty-state">Loading CTIP Network…</div>';
+        results.innerHTML = '<div class="empty-state">' + ctipText('Loading CTIP Network…') + '</div>';
 
         const loadNext = async () => {
             const more = results.querySelector('[data-network-more]');
-            if (more) { more.disabled = true; more.textContent = 'LOADING…'; }
+            if (more) { more.disabled = true; more.textContent = ctipText('LOADING…'); }
             try {
                 const params = new URLSearchParams(filters);
                 params.set('limit', String(pageSize));
@@ -153,11 +153,11 @@ async function loadCtipNetwork() {
                     const following = followingIds.has(String(member.public_id || '').toUpperCase());
                     const follow = stateReady
                         ? '<button class="btn btn-outline" type="button" data-ctip-follow="' + publicId + '" data-following="' + following + '">'
-                            + (following ? 'FOLLOWING · UNFOLLOW' : 'FOLLOW') + '</button>'
+                            + (following ? ctipText('FOLLOWING · UNFOLLOW') : ctipText('FOLLOW')) + '</button>'
                         : '';
-                    const recommendation = recommendedIds.has(String(member.public_id || '').toUpperCase()) ? '<div class="track-author">RECOMMENDED</div>' : '';
+                    const recommendation = recommendedIds.has(String(member.public_id || '').toUpperCase()) ? '<div class="track-author">' + ctipText('RECOMMENDED') + '</div>' : '';
                     return '<article class="track-card network-member-card">' + recommendation +
-                        '<div class="track-author">CTIP MEMBER</div>' +
+                        '<div class="track-author">' + ctipText('CTIP MEMBER') + '</div>' +
                         '<h3 class="track-title">' + name + '</h3>' +
                         '<div class="member-role">' + roles + '</div>' +
                         '<p class="member-bio">' + bio + '</p>' +
@@ -171,7 +171,7 @@ async function loadCtipNetwork() {
                 if (offset === 0) {
                     results.innerHTML = '<div class="section-head"><h2>Members</h2><span></span></div><div id="ctip-network-member-list"></div>';
                     const list = document.getElementById('ctip-network-member-list');
-                    list.innerHTML = cards || '<p class="empty-state">No members match these filters.</p>';
+                    list.innerHTML = cards || '<p class="empty-state">' + ctipText('No members match these filters.') + '</p>';
                 } else if (cards) {
                     document.getElementById('ctip-network-member-list')?.insertAdjacentHTML('beforeend', cards);
                 }
@@ -229,17 +229,17 @@ async function loadCtipNetwork() {
         let offset = 0;
         const pageSize = 25;
         const esc = window.escapeHtml;
-        results.innerHTML = '<div class="section-head"><h2>Following Feed</h2><span>Latest public activity</span></div><div id="ctip-following-feed-list"></div>';
+        results.innerHTML = '<div class="section-head"><h2>' + ctipText('Following Feed') + '</h2><span>' + ctipText('Latest public activity') + '</span></div><div id="ctip-following-feed-list"></div>';
         const list = document.getElementById('ctip-following-feed-list');
         const loadNext = async () => {
             const button = results.querySelector('[data-feed-more]');
-            if (button) { button.disabled = true; button.textContent = 'LOADING…'; }
+            if (button) { button.disabled = true; button.textContent = ctipText('LOADING…'); }
             try {
                 const page = await ctipSocialRequest('/feed?limit=' + pageSize + '&offset=' + offset);
                 const events = page.items || [];
                 const cards = events.map(event => {
                     const actorId = String(event.actor?.public_id || '');
-                    const actorName = esc(event.actor?.name || actorId || 'CTIP MEMBER');
+                    const actorName = esc(event.actor?.name || actorId || ctipText('CTIP MEMBER'));
                     const eventType = esc(String(event.event_type || 'activity').replaceAll('_', ' ').toUpperCase());
                     const passport = actorId ? '<a class="btn btn-outline" href="https://ctip-bot.onrender.com/id/' + encodeURIComponent(actorId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' : '';
                     return '<article class="track-card"><div class="track-author">' + eventType + ' · ' + actorName + '</div>' +
@@ -270,16 +270,16 @@ async function loadCtipNetwork() {
         const pageSize = 25;
         const suggested = kind === 'recommended';
         if (suggested && !socialReady) {
-            results.innerHTML = '<p class="empty-state">Sign in and link your CTIP account to see recommendations.</p>';
+            results.innerHTML = '<p class="empty-state">' + ctipText('Sign in and link your CTIP account to see recommendations.') + '</p>';
             return;
         }
-        const heading = suggested ? 'Recommended' : kind === 'followers' ? 'Followers' : 'Following';
+        const heading = suggested ? ctipText('Recommended') : kind === 'followers' ? ctipText('Followers') : ctipText('Following');
         const totalCount = suggested ? recommendations.length : kind === 'followers' ? socialCounts.followers_count : socialCounts.following_count;
         results.innerHTML = '<div class="section-head"><h2>' + heading + '</h2><span>' + totalCount + ' active members</span></div><div id="ctip-social-members-list"></div>';
         const list = document.getElementById('ctip-social-members-list');
         const loadNext = async () => {
             const more = results.querySelector('[data-social-members-more]');
-            if (more) { more.disabled = true; more.textContent = 'LOADING…'; }
+            if (more) { more.disabled = true; more.textContent = ctipText('LOADING…'); }
             try {
                 const page = suggested ? { items: recommendations } : await ctipSocialRequest('/members?kind=' + kind + '&limit=' + pageSize + '&offset=' + offset);
                 const members = page.items || [];
@@ -288,9 +288,9 @@ async function loadCtipNetwork() {
                     const isFollowing = Boolean(member.is_following);
                     const follow = socialReady
                         ? '<button class="btn btn-outline" type="button" data-social-member-follow="' + esc(publicId) + '" data-following="' + isFollowing + '">' +
-                            (isFollowing ? 'FOLLOWING · UNFOLLOW' : suggested ? 'FOLLOW' : 'FOLLOW BACK') + '</button>'
+                            (isFollowing ? ctipText('FOLLOWING · UNFOLLOW') : suggested ? ctipText('FOLLOW') : ctipText('FOLLOW BACK')) + '</button>'
                         : '';
-                    return '<article class="track-card network-member-card"><div class="track-author">' + esc((member.roles || []).join(' · ') || 'CTIP MEMBER') + '</div>' +
+                    return '<article class="track-card network-member-card"><div class="track-author">' + esc((member.roles || []).join(' · ') || ctipText('CTIP MEMBER')) + '</div>' +
                         '<h3 class="track-title">' + esc(member.name || publicId) + '</h3><p class="member-bio">' + esc(member.bio || '') + '</p>' +
                         '<div class="member-id">' + esc(publicId) + '</div>' +
                         '<a class="btn btn-outline" href="https://ctip-bot.onrender.com/id/' + encodeURIComponent(publicId) + '" target="_blank" rel="noopener noreferrer">OPEN PASSPORT ↗</a>' + follow + messageButton(member.public_id) + '</article>';
@@ -329,7 +329,7 @@ async function loadCtipNetwork() {
         let offset = 0;
         const pageSize = 25;
         const esc = window.escapeHtml;
-        results.innerHTML = '<div class="section-head"><h2>Notifications</h2><span>Loading…</span></div><div id="ctip-notification-list"></div>';
+        results.innerHTML = '<div class="section-head"><h2>' + ctipText('Notifications') + '</h2><span>' + ctipText('Loading…') + '</span></div><div id="ctip-notification-list"></div>';
         const list = document.getElementById('ctip-notification-list');
         const markAll = document.createElement('button');
         markAll.type = 'button'; markAll.className = 'btn btn-outline'; markAll.textContent = 'MARK ALL AS READ';
@@ -341,7 +341,7 @@ async function loadCtipNetwork() {
         results.appendChild(markAll);
         const loadNext = async () => {
             const more = results.querySelector('[data-notification-more]');
-            if (more) { more.disabled = true; more.textContent = 'LOADING…'; }
+            if (more) { more.disabled = true; more.textContent = ctipText('LOADING…'); }
             try {
                 const page = await ctipSocialRequest('/notifications?limit=' + pageSize + '&offset=' + offset);
                 const items = page.items || [];
@@ -351,10 +351,10 @@ async function loadCtipNetwork() {
                     return '<article class="track-card"><div class="track-author">' + esc(String(item.notification_type || 'notification').replaceAll('_', ' ').toUpperCase()) + '</div>' +
                         '<h3 class="track-title">' + esc(item.title || 'CTIP notification') + '</h3><p>' + esc(item.body || '') + '</p>' +
                         releaseCard(item.release) + '<time>' + esc(item.created_at || '') + '</time>' + actor + (['message','message_request'].includes(item.notification_type) ? messageButton(actorId) : '') +
-                        (!item.read_at ? '<button class="btn btn-outline" type="button" data-notification-read="' + esc(item.id) + '">MARK AS READ</button>' : '') +
+                        (!item.read_at ? '<button class="btn btn-outline" type="button" data-notification-read="' + esc(item.id) + '">' + ctipText('MARK AS READ') + '</button>' : '') +
                         '</article>';
                 }).join('');
-                if (offset === 0) list.innerHTML = cards || '<p class="empty-state">No notifications yet.</p>';
+                if (offset === 0) list.innerHTML = cards || '<p class="empty-state">' + ctipText('No notifications yet.') + '</p>';
                 else if (cards) list.insertAdjacentHTML('beforeend', cards);
                 offset += items.length;
                 more?.remove();
@@ -383,12 +383,12 @@ async function loadCtipNetwork() {
     const tabs = document.createElement('div');
     tabs.id = 'ctip-social-tabs';
     tabs.className = 'social-tabs';
-    tabs.innerHTML = '<button class="btn btn-fill" type="button" data-social-tab="discover">DISCOVER</button>' +
-        '<button class="btn btn-outline" type="button" data-social-tab="recommended">RECOMMENDED</button>' +
-        '<button class="btn btn-outline" type="button" data-social-tab="following">FOLLOWING</button>' +
-        '<button class="btn btn-outline" type="button" data-social-tab="followers">FOLLOWERS</button>' +
-        '<button class="btn btn-outline" type="button" data-social-tab="feed">FOLLOWING FEED</button>' +
-        '<button class="btn btn-outline" type="button" data-social-tab="notifications">NOTIFICATIONS</button>';
+    tabs.innerHTML = '<button class="btn btn-fill" type="button" data-social-tab="discover">' + ctipText('DISCOVER') + '</button>' +
+        '<button class="btn btn-outline" type="button" data-social-tab="recommended">' + ctipText('RECOMMENDED') + '</button>' +
+        '<button class="btn btn-outline" type="button" data-social-tab="following">' + ctipText('FOLLOWING') + '</button>' +
+        '<button class="btn btn-outline" type="button" data-social-tab="followers">' + ctipText('FOLLOWERS') + '</button>' +
+        '<button class="btn btn-outline" type="button" data-social-tab="feed">' + ctipText('FOLLOWING FEED') + '</button>' +
+        '<button class="btn btn-outline" type="button" data-social-tab="notifications">' + ctipText('NOTIFICATIONS') + '</button>';
     form.insertAdjacentElement('afterend', tabs);
     tabs.addEventListener('click', async event => {
         const button = event.target.closest('[data-social-tab]');
